@@ -43,6 +43,8 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 .voice{font-size:19px;font-weight:800;text-align:center;padding:24px;display:none}
 .cap{width:min(100%,560px);margin:0 auto;border:2px solid var(--navy);border-radius:8px;padding:10px 14px;font-size:19px;min-height:3.2em;visibility:hidden}
 .bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.ptt{display:block;margin:0 auto;width:min(100%,420px);min-height:64px;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none}
+.ptt.on{background:#2f7259}
 #status{text-align:center;color:var(--mute);min-height:1.5em}
 .note{color:var(--mute);font-size:14px;text-align:center;margin-top:10px}
 .note a{color:var(--navy)}
@@ -52,7 +54,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 <div class="wrap">
 <div class="topbar"><a class="crumb" href="/">שיחה עם דמויות</a><img src="/amit.png" alt="אמית"></div>
 <h1 id="title">עם מי תרצו לדבר?</h1>
-<p class="sub" id="sub">בוחרים דמות, מאשרים מיקרופון ומדברים איתה בעברית.</p>
+<p class="sub" id="sub">בוחרים דמות, לוחצים על הכפתור ומדברים איתה בעברית.</p>
 <hr>
 <main>
 <section class="grid" id="pick"></section>
@@ -64,6 +66,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 <div class="voice" id="voice">הפנים לא זמינות כרגע.<br>השיחה ממשיכה בקול.</div>
 </div>
 <div class="cap" id="cap"></div>
+<button class="ptt" id="ptt" hidden>לחצו והחזיקו כדי לדבר</button>
 <div id="status"></div>
 <div class="bar">
 <button class="sec" id="mic" hidden>השתקת מיקרופון</button>
@@ -84,7 +87,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const LK=window.LivekitClient;
 const $=id=>document.getElementById(id);
 const st=$('status'),vid=$('vid'),cap=$('cap');
-let room=null,micOn=true,capTimer,faceTimer,current=null;
+let room=null,micOn=true,capTimer,faceTimer,current=null,talking=false;
 
 async function loadCharacters(){
   try{
@@ -106,7 +109,7 @@ $('pick').addEventListener('click',e=>{
 $('back').addEventListener('click',()=>{
   if(room) room.disconnect();
   $('talk').hidden=true; $('pick').hidden=false;
-  $('title').textContent='עם מי תרצו לדבר?'; $('sub').textContent='בוחרים דמות, מאשרים מיקרופון ומדברים איתה בעברית.';
+  $('title').textContent='עם מי תרצו לדבר?'; $('sub').textContent='בוחרים דמות, לוחצים על הכפתור ומדברים איתה בעברית.';
 });
 
 async function getToken(){
@@ -119,6 +122,27 @@ async function getToken(){
   return r.json();
 }
 
+function agentId(){
+  for(const p of room.remoteParticipants.values()){ if(p.attributes&&p.attributes['push-to-talk']==='1') return p.identity; }
+  return null;
+}
+async function rpc(method){
+  const id=room&&agentId(); if(!id) return false;
+  try{ await room.localParticipant.performRpc({destinationIdentity:id,method,payload:''}); return true; }
+  catch(e){ console.warn(method,e); return false; }
+}
+async function pttDown(e){
+  if(e) e.preventDefault();
+  if(!room||talking) return; talking=true;
+  $('ptt').classList.add('on');$('ptt').textContent='מקשיב... שחררו כשסיימתם';
+  if(!(await rpc('start_turn'))){ talking=false;$('ptt').classList.remove('on');$('ptt').textContent='לחצו והחזיקו כדי לדבר';st.textContent='הדמות עוד מתחברת, נסו שוב בעוד רגע.'; }
+}
+async function pttUp(e){
+  if(e) e.preventDefault();
+  if(!talking) return; talking=false;
+  $('ptt').classList.remove('on');$('ptt').textContent='לחצו והחזיקו כדי לדבר';
+  await rpc('end_turn');
+}
 function showCaption(t){
   cap.textContent=t;cap.style.visibility='visible';
   clearTimeout(capTimer);capTimer=setTimeout(()=>cap.style.visibility='hidden',6000);
@@ -132,11 +156,11 @@ async function start(){
     room.on(LK.RoomEvent.TrackSubscribed,(track)=>{
       if(track.kind==='video'){
         clearTimeout(faceTimer);$('voice').style.display='none';
-        track.attach(vid);vid.style.display='block';$('idle').style.display='none';st.textContent='מחובר. אפשר לדבר.';
+        track.attach(vid);vid.style.display='block';$('idle').style.display='none';st.textContent='מחובר. החזיקו את הכפתור או את מקש הרווח כדי לדבר.';
       } else if(track.kind==='audio'){
         $('audio').appendChild(track.attach());
         clearTimeout(faceTimer);
-        faceTimer=setTimeout(()=>{ if(vid.style.display!=='block'){ $('idle').style.display='none';$('voice').style.display='block';st.textContent='מחובר. אפשר לדבר.'; } },8000);
+        faceTimer=setTimeout(()=>{ if(vid.style.display!=='block'){ $('idle').style.display='none';$('voice').style.display='block';st.textContent='מחובר. החזיקו את הכפתור או את מקש הרווח כדי לדבר.'; } },8000);
       }
     });
     room.on(LK.RoomEvent.Disconnected,reset);
@@ -149,7 +173,7 @@ async function start(){
     await room.startAudio();
     await room.localParticipant.setMicrophoneEnabled(true);
     st.textContent='ממתין ל'+current.name+'...';
-    $('mic').hidden=false;$('end').hidden=false;
+    $('mic').hidden=false;$('end').hidden=false;$('ptt').hidden=false;
   }catch(e){
     console.error(e);st.textContent='החיבור נכשל. נסו שוב בעוד רגע.';$('start').disabled=false;
   }
@@ -158,11 +182,16 @@ async function start(){
 function reset(){
   clearTimeout(faceTimer);
   vid.style.display='none';$('voice').style.display='none';$('idle').style.display='';$('start').disabled=false;
-  $('mic').hidden=true;$('end').hidden=true;cap.style.visibility='hidden';$('audio').innerHTML='';
+  $('mic').hidden=true;$('end').hidden=true;$('ptt').hidden=true;talking=false;$('ptt').classList.remove('on');cap.style.visibility='hidden';$('audio').innerHTML='';
   st.textContent='השיחה הסתיימה.';room=null;micOn=true;$('mic').textContent='השתקת מיקרופון';
 }
 
 $('start').addEventListener('click',start);
+const P=$('ptt');
+P.addEventListener('pointerdown',pttDown);P.addEventListener('pointerup',pttUp);P.addEventListener('pointercancel',pttUp);P.addEventListener('pointerleave',pttUp);
+P.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('keydown',e=>{ if(e.code==='Space'&&!e.repeat&&room&&!$('ptt').hidden){ pttDown(e); } });
+document.addEventListener('keyup',e=>{ if(e.code==='Space'&&room){ pttUp(e); } });
 $('end').addEventListener('click',()=>room&&room.disconnect());
 $('mic').addEventListener('click',async()=>{
   if(!room) return; micOn=!micOn;
