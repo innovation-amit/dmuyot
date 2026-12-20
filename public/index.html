@@ -38,7 +38,7 @@ button.end,button.del{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2p
 #talk{display:grid;gap:16px}
 .stage{position:relative;aspect-ratio:756/1220;height:min(64vh,150vw);width:auto;max-width:100%;margin-inline:auto;background:var(--soft);border:1.5px solid var(--line);border-radius:8px;overflow:hidden;display:grid;place-items:center}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--soft);display:none}
-#intro{object-fit:cover;z-index:1;transition:opacity .6s ease}
+#intro{object-fit:cover;z-index:1;transition:opacity .3s ease}
 #intro.out{opacity:0}
 #loop{object-fit:cover;z-index:1;transition:opacity .35s ease,transform .35s ease;transform-origin:50% 18%}
 #loop.zoom{opacity:0;transform:scale(1.08);pointer-events:none}
@@ -142,10 +142,12 @@ function startLoop(){
 }
 // Full body only while nobody is talking for a while; any interaction or speech cuts to the live face at once.
 const IDLE_MS=20000;let idleTimer=null;
-function toFace(){ clearTimeout(idleTimer); if(loopOn) loopV.classList.add('zoom'); }
+// Speech must always be on the live face: drop the walk-in clip and the idle loop at once.
+function toFace(){ clearTimeout(idleTimer); if(loopOn) loopV.classList.add('zoom'); if(intro.style.display==='block'&&liveReady){ introPlaying=false; hideIntro(); } }
 function armIdle(){ clearTimeout(idleTimer); if(!SCENE||!loopOn) return; idleTimer=setTimeout(()=>{ if(lastState==='listening'&&!talking){ loopV.classList.remove('zoom'); loopV.play().catch(()=>{}); } },IDLE_MS); }
 function sceneState(k){
   lastState=k;
+  if(k==='speaking'||k==='thinking') toFace();
   if(!SCENE||!loopOn) return;
   if(k==='listening'||k==='idle') armIdle(); else toFace();
 }
@@ -166,7 +168,7 @@ function hideIntro(){
   if(introPlaying) return;              // let the clip finish
   if(!liveReady && room) return;        // hold the last frame until the live avatar is there
   intro.classList.add('out');
-  setTimeout(()=>{intro.style.display='none';intro.removeAttribute('src');intro.load();},650);
+  setTimeout(()=>{intro.style.display='none';intro.removeAttribute('src');intro.load();},320);
 }
 intro.addEventListener('ended',()=>{introPlaying=false;hideIntro();});
 intro.addEventListener('error',()=>{introPlaying=false;liveReady=true;hideIntro();});
