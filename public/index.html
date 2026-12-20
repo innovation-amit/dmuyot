@@ -40,8 +40,8 @@ button.end,button.del{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2p
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--soft);display:none}
 #intro{object-fit:cover;z-index:1;transition:opacity .6s ease}
 #intro.out{opacity:0}
-#loop{object-fit:cover;z-index:1;transition:opacity .7s ease,transform .7s ease;transform-origin:50% 18%}
-#loop.zoom{opacity:0;transform:scale(2.2)}
+#loop{object-fit:cover;z-index:1;transition:opacity .35s ease,transform .35s ease;transform-origin:50% 18%}
+#loop.zoom{opacity:0;transform:scale(1.08);pointer-events:none}
 .idle{text-align:center;padding:24px}
 .idle img{width:140px;height:140px;border-radius:50%;object-fit:cover;object-position:50% 46%;display:block;margin:0 auto 18px}
 .idle p{color:var(--mute);margin:12px 0 0;font-size:15px}
@@ -121,6 +121,7 @@ function renderSugg(){
 }
 async function ask(text){
   if(!room||talking) return;
+  toFace();
   try{ await room.localParticipant.sendText(text,{topic:'lk.chat'}); setState('thinking'); }
   catch(e){ console.warn('ask',e); st.textContent='לא הצלחתי לשלוח את השאלה, נסו לשאול בקול.'; }
 }
@@ -136,16 +137,19 @@ function startLoop(){
   loopV.src=`/api/image?id=${encodeURIComponent(current.id)}&kind=intro&v=${current.introVersion}`;
   loopV.style.transformOrigin=FACE_AT[current.id]||'50% 18%';
   loopV.onerror=()=>{loopOn=false;loopV.style.display='none';};
-  loopV.oncanplay=()=>{ if(!loopOn){loopOn=true;if(lastState==='speaking')loopV.classList.add('zoom');loopV.style.display='block';loopV.play().catch(()=>{});} };
+  loopV.oncanplay=()=>{ if(!loopOn){loopOn=true;loopV.classList.add('zoom');loopV.style.display='block';loopV.play().catch(()=>{});if(lastState==='listening')armIdle();} };
   loopV.load();
 }
+// Full body only while nobody is talking for a while; any interaction or speech cuts to the live face at once.
+const IDLE_MS=20000;let idleTimer=null;
+function toFace(){ clearTimeout(idleTimer); if(loopOn) loopV.classList.add('zoom'); }
+function armIdle(){ clearTimeout(idleTimer); if(!SCENE||!loopOn) return; idleTimer=setTimeout(()=>{ if(lastState==='listening'&&!talking){ loopV.classList.remove('zoom'); loopV.play().catch(()=>{}); } },IDLE_MS); }
 function sceneState(k){
   lastState=k;
   if(!SCENE||!loopOn) return;
-  if(k==='speaking'){ loopV.classList.add('zoom'); }
-  else if(k==='listening'||k==='idle'){ loopV.classList.remove('zoom'); loopV.play().catch(()=>{}); }
+  if(k==='listening'||k==='idle') armIdle(); else toFace();
 }
-function stopLoop(){ loopOn=false;loopV.classList.remove('zoom');loopV.style.display='none';loopV.removeAttribute('src');loopV.load(); }
+function stopLoop(){ clearTimeout(idleTimer);loopOn=false;loopV.classList.remove('zoom');loopV.style.display='none';loopV.removeAttribute('src');loopV.load(); }
 let introPlaying=false,liveReady=false;
 
 // The walk-in clip plays while the live call connects; when both are done we fade to the live avatar.
@@ -211,7 +215,7 @@ async function rpc(method){
 }
 async function pttDown(e){
   if(e) e.preventDefault();
-  if(!room||talking) return; talking=true;
+  if(!room||talking) return; talking=true; toFace();
   $('ptt').classList.add('on');$('ptt').textContent='מקשיב... שחררו כשסיימתם';setState();
   if(!(await rpc('start_turn'))){ talking=false;$('ptt').classList.remove('on');$('ptt').textContent='לחצו והחזיקו כדי לדבר';st.textContent='הדמות עוד מתחברת, נסו שוב בעוד רגע.'; }
 }
@@ -250,6 +254,7 @@ async function start(){
     room.registerTextStreamHandler('lk.transcription',async(reader,info)=>{
       if(info.identity===room.localParticipant.identity) return;
       let txt='';
+      toFace();
       for await(const chunk of reader){ if(chunk){ txt+=chunk; showCaption(txt); } }
     });
     await room.connect(d.server_url,d.participant_token);
