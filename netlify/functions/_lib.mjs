@@ -35,6 +35,8 @@ export const publicView = (c) => ({
   published: Boolean(c.published),
   hasImage: Boolean(c.imageVersion),
   imageVersion: c.imageVersion || 0,
+  framing: c.framing || "bust",
+  introVersion: c.introVersion || 0,
 });
 
 export async function listAll() {

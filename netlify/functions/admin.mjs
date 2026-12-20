@@ -8,6 +8,8 @@ import { characters, fail, images, isAdmin, json, listAll, slug } from "./_lib.m
 
 const EL = "https://api.elevenlabs.io";
 const MAX_PHOTO = 4 * 1024 * 1024;
+const MAX_INTRO = 4.5 * 1024 * 1024; // Netlify functions accept about 6MB per request
+const FRAMINGS = ["standing", "bust", "sitting", "portrait"];
 
 export default async (req) => {
   if (!isAdmin(req)) return fail("wrong password", 401);
@@ -70,6 +72,7 @@ async function save(form) {
     heygen_avatar_id: field("heygen_avatar_id"),
     published: field("published") === "true",
     order: Number(field("order")) || 99,
+    framing: FRAMINGS.includes(field("framing")) ? field("framing") : existing?.framing || "bust",
     updated_at: new Date().toISOString(),
   };
   if (!c.voice_id) return fail("צריך לבחור קול");
@@ -81,6 +84,18 @@ async function save(form) {
     c.imageVersion = (existing?.imageVersion || 0) + 1;
   }
 
+  const intro = form.get("intro");
+  if (intro && typeof intro === "object" && intro.size > 0) {
+    if (intro.size > MAX_INTRO) return fail("סרטון הכניסה גדול מ-4.5MB. צריך לכווץ אותו או לקצר");
+    await images().set(`${id}--intro`, await intro.arrayBuffer(), {
+      metadata: { contentType: intro.type || "video/mp4" },
+    });
+    c.introVersion = (existing?.introVersion || 0) + 1;
+  } else if (field("remove_intro") === "true" && c.introVersion) {
+    await images().delete(`${id}--intro`);
+    delete c.introVersion;
+  }
+
   await store.setJSON(id, c);
   return json(c);
 }
@@ -89,6 +104,7 @@ async function remove({ id } = {}) {
   if (!id) return fail("missing id");
   await characters().delete(id);
   await images().delete(id);
+  await images().delete(`${id}--intro`);
   return json({ ok: true });
 }
 
