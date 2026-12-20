@@ -200,6 +200,11 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 </main>
 </div>
 <audio id="audio"></audio>
+<div id="testPanel" hidden>
+<div class="th"><b id="testTitle">בדיקה</b><button type="button" class="sec" id="testRe">שיחה חדשה</button><button type="button" class="sec" id="testX">סגירה</button></div>
+<p class="tip">מדברים עם הדמות כאן. משהו לא עובד? משנים בטופס, לוחצים שמירה ואז "שיחה חדשה". הדמות לא מופיעה באתר עד שמסמנים "מופיע באתר הדמויות".</p>
+<iframe id="testFrame" allow="microphone; autoplay"></iframe>
+</div>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -625,20 +630,13 @@ $('bodyRun').addEventListener('click',()=>{
   if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='ללחוץ שוב כדי ליצור מחדש (עולה כמה דולרים)';setTimeout(()=>{b.dataset.armed='';b.textContent='יצירת גוף מלא מחדש';},5000);return;}
   b.dataset.armed='';b.textContent='יצירת גוף מלא מחדש';runBody(sel);
 });
-}
-</script>
-<div id="testPanel" hidden>
-<div class="th"><b id="testTitle">בדיקה</b><button type="button" class="sec" id="testRe">שיחה חדשה</button><button type="button" class="sec" id="testX">סגירה</button></div>
-<p class="tip">מדברים עם הדמות כאן. משהו לא עובד? משנים בטופס, לוחצים שמירה ואז "שיחה חדשה". הדמות לא מופיעה באתר עד שמסמנים "מופיע באתר הדמויות".</p>
-<iframe id="testFrame" allow="microphone; autoplay"></iframe>
-</div>
-<script>
-let testFor=null;
+var testFor=null;
 function openTest(){ if(!sel) return; testFor=sel.id; $('testTitle').textContent='בדיקה: '+sel.name; $('testFrame').src='/?test='+encodeURIComponent(sel.id)+'&t='+Date.now(); $('testPanel').hidden=false; document.body.classList.add('testing'); }
 function closeTest(){ testFor=null; $('testFrame').src='about:blank'; $('testPanel').hidden=true; document.body.classList.remove('testing'); }
 $('testBtn').addEventListener('click',openTest);
 $('testRe').addEventListener('click',openTest);
 $('testX').addEventListener('click',closeTest);
+}
 </script>
 </body>
 </html>
