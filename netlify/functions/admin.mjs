@@ -46,6 +46,8 @@ async function voices() {
       gender: v.labels?.gender || "",
       age: v.labels?.age || "",
       preview_url: v.preview_url || "",
+      // a cloned voice of a real person stays locked until the person reads a sentence in ElevenLabs
+      needs_verification: Boolean(v.voice_verification?.requires_verification && !v.voice_verification?.is_verified),
     })),
   );
 }
