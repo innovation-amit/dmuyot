@@ -1,0 +1,9 @@
+{
+  "name": "dmuyot-site",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "11.1.15",
+    "livekit-server-sdk": "2.21.0"
+  }
+}
