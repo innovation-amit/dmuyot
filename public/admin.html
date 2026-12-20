@@ -80,8 +80,22 @@ summary{cursor:pointer;font-weight:800}
 <input type="text" id="name" name="name" required>
 
 <label for="photo">תמונה</label>
-<p class="hint">מבט ישר למצלמה, ראש וכתפיים, תמונה אנכית, עד 4MB</p>
+<p class="hint">תמונה אנכית, מבט ישר למצלמה, עד 4MB. לגוף שלם: רואים את הדמות מהראש עד כפות הרגליים</p>
 <div class="photo"><img id="preview" alt=""><input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp"></div>
+
+<label for="framing">מה רואים בשיחה</label>
+<p class="hint">גוף שלם עובד רק עם תמונה שרואים בה את כל הגוף</p>
+<select id="framing" name="framing">
+<option value="standing">גוף שלם, עומד</option>
+<option value="sitting">יושב</option>
+<option value="bust">ראש וחזה</option>
+<option value="portrait">פנים בלבד</option>
+</select>
+
+<label for="intro">סרטון כניסה (לא חובה)</label>
+<p class="hint">3 עד 6 שניות שבהן הדמות נכנסת ונעמדת. מתנגן בזמן שהשיחה מתחברת. כדי שהמעבר ייראה רציף, הפריים האחרון צריך להיות התמונה של הדמות. MP4, עד 4.5MB</p>
+<div class="photo"><video id="introPreview" muted playsinline controls style="width:90px;height:112px;border-radius:8px;object-fit:cover;background:var(--soft);border:1px solid var(--line)"></video><input type="file" id="intro" name="intro" accept="video/mp4,video/webm,video/quicktime"></div>
+<div class="check" id="removeIntroWrap" hidden><input type="checkbox" id="removeIntro"><label for="removeIntro" style="margin:0">להסיר את סרטון הכניסה</label></div>
 
 <label for="voice">קול</label>
 <select id="voice" name="voice_id"></select>
@@ -184,12 +198,21 @@ function edit(c){
   $('published').checked=c?Boolean(c.published):false;
   $('voice').value=c?c.voice_id||'':'';
   $('photo').value='';
+  $('framing').value=c?c.framing||'bust':'standing';
+  $('intro').value='';$('removeIntro').checked=false;
+  $('introPreview').src=c&&c.introVersion?`/api/image?id=${encodeURIComponent(c.id)}&kind=intro&v=${c.introVersion}`:'';
+  $('removeIntroWrap').hidden=!(c&&c.introVersion);
   $('preview').src=c&&c.imageVersion?`/api/image?id=${encodeURIComponent(c.id)}&v=${c.imageVersion}`:'';
   $('remove').hidden=!c;
 }
 $('new').addEventListener('click',blank);
 
 $('photo').addEventListener('change',()=>{const f=$('photo').files[0];if(f)$('preview').src=URL.createObjectURL(f);});
+$('intro').addEventListener('change',()=>{
+  const f=$('intro').files[0];if(!f)return;
+  if(f.size>4.5*1024*1024){msg('סרטון הכניסה גדול מ-4.5MB. צריך לכווץ אותו או לקצר','err');$('intro').value='';return;}
+  $('introPreview').src=URL.createObjectURL(f);
+});
 $('txt').addEventListener('change',async()=>{
   for(const f of $('txt').files){const t=await f.text();$('knowledge').value+=( $('knowledge').value?'\n\n':'')+t;}
   $('txt').value='';
@@ -218,6 +241,8 @@ $('form').addEventListener('submit',async e=>{
   const fd=new FormData($('form'));
   fd.set('published',$('published').checked?'true':'false');
   if(!$('photo').files.length) fd.delete('photo');
+  if(!$('intro').files.length) fd.delete('intro');
+  fd.set('remove_intro',$('removeIntro').checked?'true':'false');
   $('save').disabled=true;msg('שומר...');
   try{
     const c=await api('save',{method:'POST',body:fd});

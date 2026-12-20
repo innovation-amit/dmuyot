@@ -29,6 +29,7 @@ button.end,button.del{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2p
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
 .card{border:1.5px solid var(--line);border-radius:8px;overflow:hidden;display:grid;text-align:center;background:#fff;transition:border-color .15s}
 .card:hover{border-color:var(--navy)}
+.card .ini.body{object-position:50% 8%}
 .card .ini{width:100%;aspect-ratio:4/5;display:grid;place-items:center;font-size:56px;font-weight:800;color:var(--navy);background:var(--soft);object-fit:cover;object-position:50% 30%}
 .card .tx{padding:14px 16px 18px;display:grid;gap:4px;justify-items:center}
 .card h2{margin:0;font-size:21px;font-weight:800}
@@ -37,6 +38,8 @@ button.end,button.del{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2p
 #talk{display:grid;gap:16px}
 .stage{position:relative;aspect-ratio:756/1220;height:min(64vh,150vw);width:auto;max-width:100%;margin-inline:auto;background:var(--soft);border:1.5px solid var(--line);border-radius:8px;overflow:hidden;display:grid;place-items:center}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--soft);display:none}
+#intro{object-fit:cover;z-index:1;transition:opacity .6s ease}
+#intro.out{opacity:0}
 .idle{text-align:center;padding:24px}
 .idle img{width:140px;height:140px;border-radius:50%;object-fit:cover;object-position:50% 46%;display:block;margin:0 auto 18px}
 .idle p{color:var(--mute);margin:12px 0 0;font-size:15px}
@@ -73,6 +76,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 <div class="ai">דמות דיגיטלית שנוצרה בבינה מלאכותית</div>
 <div class="idle" id="idle"><img id="face" alt="" hidden><button id="start">התחלת שיחה</button><p>החיבור לוקח בערך 10 שניות</p></div>
 <video id="vid" autoplay playsinline></video>
+<video id="intro" muted playsinline preload="auto"></video>
 <div class="voice" id="voice">הפנים לא זמינות כרגע.<br>השיחה ממשיכה בקול.</div>
 </div>
 <div class="cap" id="cap"></div>
@@ -118,13 +122,34 @@ async function ask(text){
   catch(e){ console.warn('ask',e); st.textContent='לא הצלחתי לשלוח את השאלה, נסו לשאול בקול.'; }
 }
 let room=null,micOn=true,capTimer,faceTimer,current=null,talking=false;
+const intro=$('intro');
+let introPlaying=false,liveReady=false;
+
+// The walk-in clip plays while the live call connects; when both are done we fade to the live avatar.
+function playIntro(){
+  introPlaying=false;liveReady=false;
+  if(!current||!current.introVersion) return;
+  intro.src=`/api/image?id=${encodeURIComponent(current.id)}&kind=intro&v=${current.introVersion}`;
+  intro.classList.remove('out');intro.style.display='block';$('idle').style.display='none';
+  introPlaying=true;
+  intro.play().catch(()=>{introPlaying=false;hideIntro();});
+}
+function hideIntro(){
+  if(intro.style.display!=='block') return;
+  if(introPlaying) return;              // let the clip finish
+  if(!liveReady && room) return;        // hold the last frame until the live avatar is there
+  intro.classList.add('out');
+  setTimeout(()=>{intro.style.display='none';intro.removeAttribute('src');intro.load();},650);
+}
+intro.addEventListener('ended',()=>{introPlaying=false;hideIntro();});
+intro.addEventListener('error',()=>{introPlaying=false;liveReady=true;hideIntro();});
 
 async function loadCharacters(){
   try{
     const r=await fetch('/api/characters'); CHARACTERS=await r.json();
   }catch(e){ CHARACTERS=[]; }
   $('pick').innerHTML=CHARACTERS.length?CHARACTERS.map(c=>
-    `<div class="card">${c.hasImage?`<img class="ini" alt="" src="/api/image?id=${encodeURIComponent(c.id)}&v=${c.imageVersion}">`:`<div class="ini">${esc(c.name.slice(0,1))}</div>`}`+
+    `<div class="card">${c.hasImage?`<img class="ini${c.framing==='standing'||c.framing==='sitting'?' body':''}" alt="" src="/api/image?id=${encodeURIComponent(c.id)}&v=${c.imageVersion}">`:`<div class="ini">${esc(c.name.slice(0,1))}</div>`}`+
     `<div class="tx"><h2>${esc(c.name)}</h2><p>${esc(c.role||'')}</p><button data-id="${esc(c.id)}">לשיחה</button></div></div>`).join('')
     :'<p class="note">עוד אין דמויות מפורסמות.</p>';
 }
@@ -182,6 +207,7 @@ function showCaption(t){
 
 async function start(){
   $('start').disabled=true;st.textContent='מתחבר...';
+  playIntro();
   try{
     const d=await getToken();
     room=new LK.Room({adaptiveStream:true,dynacast:true});
@@ -189,10 +215,11 @@ async function start(){
       if(track.kind==='video'){
         clearTimeout(faceTimer);$('voice').style.display='none';
         track.attach(vid);vid.style.display='block';$('idle').style.display='none';st.textContent='מחובר. החזיקו את הכפתור או את מקש הרווח כדי לדבר.';
+        liveReady=true;hideIntro();
       } else if(track.kind==='audio'){
         $('audio').appendChild(track.attach());
         clearTimeout(faceTimer);
-        faceTimer=setTimeout(()=>{ if(vid.style.display!=='block'){ $('idle').style.display='none';$('voice').style.display='block';st.textContent='מחובר. החזיקו את הכפתור או את מקש הרווח כדי לדבר.'; } },8000);
+        faceTimer=setTimeout(()=>{ if(vid.style.display!=='block'){ $('idle').style.display='none';$('voice').style.display='block';st.textContent='מחובר. החזיקו את הכפתור או את מקש הרווח כדי לדבר.';liveReady=true;introPlaying=false;hideIntro(); } },8000);
       }
     });
     room.on(LK.RoomEvent.Disconnected,reset);
@@ -210,11 +237,13 @@ async function start(){
     renderSugg();$('sugg').hidden=false;watchAgent();
   }catch(e){
     console.error(e);st.textContent='החיבור נכשל. נסו שוב בעוד רגע.';$('start').disabled=false;
+    introPlaying=false;liveReady=true;room=null;hideIntro();$('idle').style.display='';
   }
 }
 
 function reset(){
   clearTimeout(faceTimer);
+  introPlaying=false;liveReady=true;intro.style.display='none';intro.removeAttribute('src');
   vid.style.display='none';$('voice').style.display='none';$('idle').style.display='';$('start').disabled=false;
   $('mic').hidden=true;$('end').hidden=true;$('ptt').hidden=true;$('sugg').hidden=true;$('state').textContent='';talking=false;$('ptt').classList.remove('on');cap.style.visibility='hidden';$('audio').innerHTML='';
   st.textContent='השיחה הסתיימה.';room=null;micOn=true;$('mic').textContent='השתקת מיקרופון';
