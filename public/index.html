@@ -144,6 +144,7 @@ async function pttUp(e){
   await rpc('end_turn');
 }
 function showCaption(t){
+  t=t.replace(/[\u0591-\u05C7]/g,'').replace(/\s*[\u2014\u2013]\s*/g,', ').replace(/\s+/g,' ').replace(/,\s*([,.?!])/g,'$1').trim();
   cap.textContent=t;cap.style.visibility='visible';
   clearTimeout(capTimer);capTimer=setTimeout(()=>cap.style.visibility='hidden',6000);
 }
