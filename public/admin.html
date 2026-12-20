@@ -469,6 +469,15 @@ async function scenePut(id,kind,blob){
   const d=await r.json().catch(()=>({}));if(!r.ok) throw new Error(d.error||('שמירה נכשלה '+r.status));return d;
 }
 const site=location.origin;
+// Higgsfield returns large PNGs; re-encode to JPEG in the browser (falls back to the server proxy if the CDN blocks CORS).
+async function asJpeg(url,max=2000){
+  let blob;
+  try{const r=await fetch(url);if(!r.ok)throw 0;blob=await r.blob();}
+  catch(_){const r=await fetch('/api/hf?action=file&url='+encodeURIComponent(url),{headers:{'x-admin-password':pw}});if(!r.ok)throw new Error('הורדת התמונה נכשלה');blob=await r.blob();}
+  const bm=await createImageBitmap(blob);const k=Math.min(1,max/Math.max(bm.width,bm.height));
+  const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+  return await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.9));
+}
 
 // AI portrait: improves the uploaded photo, or invents one from the description.
 $('aiGen').addEventListener('click',async()=>{
@@ -490,7 +499,7 @@ $('aiGen').addEventListener('click',async()=>{
 });
 $('aiUse').addEventListener('click',async()=>{
   try{
-    const b=await (await fetch('/api/hf?action=file&url='+encodeURIComponent($('aiImg').dataset.url),{headers:{'x-admin-password':pw}})).blob();
+    const b=await asJpeg($('aiImg').dataset.url,1800);
     const f=new File([b],'ai-portrait.jpg',{type:b.type||'image/jpeg'});
     const dt=new DataTransfer();dt.items.add(f);$('photo').files=dt.files;$('preview').src=URL.createObjectURL(f);
     $('aiBox').hidden=true;checkPhoto(f);msg('התמונה הוכנסה. לוחצים שמירה','ok');
@@ -535,7 +544,7 @@ async function runBody(c){
     step(1,'תמונת גוף מלא');
     const full=await hf('bytedance/seedream/v5.0/pro/edit',{prompt:P.full(c.setting||''),image_urls:[`${site}/api/image?id=${enc}&v=${c.imageVersion}`],resolution:'2k',aspect_ratio:'2:3'});
     const fullUrl=outImg(full);if(!fullUrl) throw new Error('לא התקבלה תמונת גוף מלא');
-    const f1=await sceneSave(id,'full',fullUrl);
+    await scenePut(id,'full',await asJpeg(fullUrl));
     step(2,'פנים לשיחה החיה');
     const fullLocal=`${site}/api/image?id=${enc}&kind=full&v=${Date.now()}`;
     const bust=await bustFrom(fullLocal);
