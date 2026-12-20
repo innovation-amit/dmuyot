@@ -15,9 +15,13 @@ const MODELS = new Set([
 
 export default async (req) => {
   if (!isAdmin(req)) return fail("wrong password", 401);
-  const id = process.env.HF_API_KEY_ID, secret = process.env.HF_API_KEY_SECRET;
-  if (!id || !secret) return fail("חסר מפתח Higgsfield (HF_API_KEY_ID / HF_API_KEY_SECRET ב-Netlify)", 500);
-  const auth = { Authorization: `Key ${id}:${secret}`, "Content-Type": "application/json" };
+  // Accepts the two values separately, or one combined "KEY_ID:KEY_SECRET" (pasted spaces/quotes are ignored).
+  const clean = (v) => String(v || "").trim().replace(/^["']|["']$/g, "").trim();
+  let id = clean(process.env.HF_API_KEY_ID), secret = clean(process.env.HF_API_KEY_SECRET);
+  const combined = clean(process.env.HF_KEY) || (id.includes(":") ? id : "");
+  const cred = combined || (id && secret ? `${id}:${secret}` : "");
+  if (!cred) return fail("חסר מפתח Higgsfield (HF_API_KEY_ID / HF_API_KEY_SECRET ב-Netlify)", 500);
+  const auth = { Authorization: `Key ${cred}`, "Content-Type": "application/json" };
   const q = new URL(req.url).searchParams;
   try {
     if (q.get("action") === "status") {
