@@ -52,6 +52,20 @@ summary{cursor:pointer;font-weight:800}
 .check{display:flex;gap:10px;align-items:center;margin-top:20px;font-weight:800}
 .check input{width:20px;height:20px;accent-color:var(--navy)}
 #msg{min-height:1.5em;font-weight:800}
+h2.step{display:flex;align-items:center;gap:10px;font-size:22px;margin:34px 0 4px;padding-top:18px;border-top:1px solid var(--line)}
+h2.step:first-of-type{margin-top:0;padding-top:0;border-top:0}
+h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:16px;flex:none}
+.notice{margin-top:10px;padding:10px 12px;border-radius:8px;border:1.5px solid #d9a441;background:#fff8ea;font-size:15px}
+.notice.good{border-color:#3e8a6e;background:#eef8f3}
+.sub-panel{border:1.5px solid var(--line);border-radius:8px;padding:12px 14px;margin-top:12px;background:var(--soft)}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:22px;text-align:center;color:var(--mute);cursor:pointer;background:#fff}
+.drop.over{border-color:var(--navy);background:var(--soft)}
+.sources{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
+.sources li{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:15px}
+.sources li small{color:var(--mute);margin-inline-start:auto}
+.sources li button{min-height:30px;padding:0 10px;font-size:14px;background:#fff;color:var(--red);box-shadow:inset 0 0 0 1.5px var(--red)}
+.sources li.busy{opacity:.7}
+.sec-link{color:var(--navy);font-weight:800}
 #msg.err{color:var(--red)}#msg.ok{color:#2f7259}
 </style>
 </head>
@@ -76,28 +90,34 @@ summary{cursor:pointer;font-weight:800}
 
 <form class="panel" id="form" autocomplete="off">
 <input type="hidden" id="id" name="id">
-<label for="name">שם הדמות</label>
-<input type="text" id="name" name="name" required>
+
+<h2 class="step"><span>1</span> מי הדמות</h2>
+<label for="name">שם</label>
+<input type="text" id="name" name="name" required placeholder="למשל: דוד בן גוריון">
 
 <label for="photo">תמונה</label>
-<p class="hint">תמונה אנכית, מבט ישר למצלמה, עד 4MB. לגוף שלם: רואים את הדמות מהראש עד כפות הרגליים</p>
+<p class="hint">תמונה ברורה מהחזה ומעלה, מבט ישר למצלמה, פה סגור או חיוך קל. אחרי השמירה המערכת יוצרת ממנה לבד גוף מלא ותנועה</p>
 <div class="photo"><img id="preview" alt=""><input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp"></div>
+<div id="photoCheck" class="notice" hidden></div>
+<div class="bar" id="photoActions" hidden style="margin-top:10px"><button type="button" class="sec" id="photoReplace">להחליף תמונה</button><button type="button" class="sec" id="photoAiOpen">לייצר תמונה עם AI</button></div>
+<div id="aiBox" class="sub-panel" hidden>
+<label for="aiDesc">איך הדמות נראית</label>
+<p class="hint">אם יש תמונה, ה-AI ישפר אותה ויישאר נאמן לפנים. אם אין, הוא ייצור דמות חדשה לפי התיאור</p>
+<textarea id="aiDesc" placeholder="למשל: איש מבוגר עם זקן לבן ארוך, גלימת פשתן בהירה ומטפחת ראש"></textarea>
+<div class="bar"><button type="button" id="aiGen">ייצור תמונה</button><span class="hint" id="aiMsg"></span></div>
+<div class="photo" id="aiResult" hidden><img id="aiImg" alt=""><button type="button" id="aiUse">להשתמש בתמונה הזו</button></div>
+</div>
 
-<label for="framing">מה רואים בשיחה</label>
-<p class="hint">גוף שלם עובד רק עם תמונה שרואים בה את כל הגוף</p>
-<select id="framing" name="framing">
-<option value="standing">גוף שלם, עומד</option>
-<option value="sitting">יושב</option>
-<option value="bust">ראש וחזה</option>
-<option value="portrait">פנים בלבד</option>
-</select>
+<label for="persona">מי הוא ואיך הוא מדבר</label>
+<p class="hint">כמה שורות חופשיות: מי הוא, במה הוא מאמין, איך הוא מדבר, מה חשוב לו</p>
+<textarea id="persona" name="persona" class="big"></textarea>
 
-<label for="intro">סרטון כניסה (לא חובה)</label>
-<p class="hint">3 עד 6 שניות שבהן הדמות נכנסת ונעמדת. מתנגן בזמן שהשיחה מתחברת. כדי שהמעבר ייראה רציף, הפריים האחרון צריך להיות התמונה של הדמות. MP4, עד 4.5MB</p>
-<div class="photo"><video id="introPreview" muted playsinline controls style="width:90px;height:112px;border-radius:8px;object-fit:cover;background:var(--soft);border:1px solid var(--line)"></video><input type="file" id="intro" name="intro" accept="video/mp4,video/webm,video/quicktime"></div>
-<div class="check" id="removeIntroWrap" hidden><input type="checkbox" id="removeIntro"><label for="removeIntro" style="margin:0">להסיר את סרטון הכניסה</label></div>
+<label for="setting">איפה הדמות עומדת (לא חובה)</label>
+<p class="hint">הרקע של הגוף המלא. למשל: במדבר בין הרים אדומים, בספרייה עם מדפי ספרים. אם ריק: רקע סטודיו בהיר</p>
+<input type="text" id="setting" name="setting">
 
-<label for="voice">קול</label>
+<h2 class="step"><span>2</span> קול</h2>
+<label for="voice">באיזה קול הדמות מדברת</label>
 <select id="voice" name="voice_id"></select>
 <div class="bar" style="margin-top:8px"><button type="button" class="sec" id="play">השמעת דוגמה</button></div>
 <details id="vsBox">
@@ -121,20 +141,35 @@ summary{cursor:pointer;font-weight:800}
 <div class="bar"><button type="button" id="clone">שיבוט</button></div>
 </details>
 
-<label for="persona">מי הדמות</label>
-<p class="hint">כמה שורות: מי הוא, במה הוא מאמין, איך הוא מדבר</p>
-<textarea id="persona" name="persona" class="big"></textarea>
 
-<label for="knowledge">חומרים (לא חובה)</label>
-<p class="hint">תמלולים, כתבות, עובדות. הדמות עונה מתוכם</p>
-<textarea id="knowledge" name="knowledge" class="big"></textarea>
-<div class="bar" style="margin-top:8px"><label class="sec" style="margin:0"><input type="file" id="txt" accept=".txt,.md" multiple hidden><span class="hint" style="cursor:pointer;text-decoration:underline">הוספה מקובץ טקסט</span></label></div>
+<h2 class="step"><span>3</span> מה הדמות יודעת</h2>
+<p class="hint">כמה שיותר מקורות, הדמות חכמה ומדויקת יותר. אפשר להוסיף כמה קבצים שרוצים: PDF, Word, טקסט, וגם הקלטות וסרטונים (מתומללים אוטומטית לעברית, עד 5MB לקובץ)</p>
+<div id="drop" class="drop" tabindex="0">גררו לכאן קבצים, או <u>בחרו קבצים</u><input type="file" id="srcFiles" multiple hidden accept=".pdf,.docx,.txt,.md,.srt,.vtt,audio/*,video/*"></div>
+<ul id="sources" class="sources"></ul>
+<label for="knowledge_free">ניסוח חופשי</label>
+<p class="hint">עובדות, סיפורים, ציטוטים, מה שלא נמצא בקבצים</p>
+<textarea id="knowledge_free" name="knowledge_free" class="big"></textarea>
+<p class="hint" id="kSize"></p>
+
+<h2 class="step"><span>4</span> גוף מלא ותנועה</h2>
+<div id="bodyBox" class="sub-panel">
+<p id="bodyState" class="hint">נוצר אוטומטית אחרי השמירה הראשונה עם תמונה.</p>
+<div class="photo" id="bodyPreview" hidden><img id="fullImg" alt=""><video id="idleVid" muted loop playsinline autoplay style="width:90px;height:135px;border-radius:8px;object-fit:cover;background:var(--soft);border:1px solid var(--line)"></video></div>
+<div class="bar" style="margin-top:10px"><button type="button" class="sec" id="bodyRun">יצירת גוף מלא מחדש</button></div>
+<p class="hint">כ-5 דקות. צריך להשאיר את הדף פתוח עד הסוף. עלות משוערת: כ-3 עד 6 דולר לדמות</p>
+</div>
 
 <details>
-<summary>הגדרות נוספות (לא חובה)</summary>
+<summary>מתקדם (לא חובה)</summary>
 <label for="role">שורה מתחת לשם</label><input type="text" id="role" name="role" placeholder="למשל: מנכ&quot;ל רשת אמית">
 <label for="greeting">משפט פתיחה</label><p class="hint">אם ריק: "שלום, אני [השם]. על מה בא לך לדבר?"</p><input type="text" id="greeting" name="greeting">
 <label for="keyterms">מילים שחשוב שהמערכת תזהה</label><p class="hint">שמות ומונחים, מופרדים בפסיקים</p><input type="text" id="keyterms" name="keyterms">
+<label for="framing">מה רואים בשיחה החיה</label>
+<select id="framing" name="framing"><option value="bust">ראש וחזה (מומלץ)</option><option value="portrait">פנים בלבד</option><option value="standing">מהמותניים ומעלה</option></select>
+<label for="intro">סרטון המתנה ידני (לא חובה)</label>
+<p class="hint">רק אם לא רוצים את הסרטון שנוצר אוטומטית. MP4, עד 4.5MB</p>
+<div class="photo"><video id="introPreview" muted playsinline controls style="width:90px;height:112px;border-radius:8px;object-fit:cover;background:var(--soft);border:1px solid var(--line)"></video><input type="file" id="intro" name="intro" accept="video/mp4,video/webm,video/quicktime"></div>
+<div class="check" id="removeIntroWrap" hidden><input type="checkbox" id="removeIntro"><label for="removeIntro" style="margin:0">להסיר את סרטון ההמתנה</label></div>
 <label for="heygen_avatar_id">מזהה אווטאר של HeyGen</label><p class="hint">לדמויות שצולמו בווידאו. אם ממלאים, הפנים יגיעו מ-HeyGen במקום מהתמונה</p><input type="text" id="heygen_avatar_id" name="heygen_avatar_id" dir="ltr">
 <div id="slugWrap"><label for="slug">מזהה באנגלית</label><p class="hint">אם ריק נוצר לבד</p><input type="text" id="slug" name="slug" dir="ltr"></div>
 <label for="order">מיקום בגלריה</label><input type="number" id="order" name="order" min="1" max="99" value="10">
@@ -144,6 +179,7 @@ summary{cursor:pointer;font-weight:800}
 
 <div class="bar">
 <button type="submit" id="save">שמירה</button>
+<a class="sec-link" id="tryIt" href="/" target="_blank" hidden>לשיחה עם הדמות</a>
 <button type="button" class="del" id="remove" hidden>מחיקת הדמות</button>
 <span id="msg"></span>
 </div>
@@ -157,7 +193,7 @@ summary{cursor:pointer;font-weight:800}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let pw='',all=[],voices=[],sel=null;
+let pw='',all=[],voices=[],sel=null,sources=[],photoState={ok:true,file:false};
 try{pw=sessionStorage.getItem('dmuyot-pw')||''}catch(e){}
 
 async function api(action,opts={}){
@@ -203,7 +239,12 @@ function blank(){edit(null);}
 function edit(c){
   sel=c;renderList();msg('');
   $('id').value=c?c.id:'';
-  for(const k of ['name','role','greeting','persona','knowledge']) $(k).value=c?c[k]||'':'';
+  for(const k of ['name','role','greeting','persona','setting']) $(k).value=c?c[k]||'':'';
+  $('knowledge_free').value=c?(c.knowledge_free??c.knowledge??''):'';
+  sources=c&&Array.isArray(c.sources)?c.sources.map(x=>({name:x.name,text:x.text})):[];renderSources();
+  photoState={ok:true,file:false};$('photoCheck').hidden=true;$('photoActions').hidden=true;$('aiBox').hidden=true;$('aiResult').hidden=true;
+  renderBody(c);
+  $('tryIt').hidden=!(c&&c.published);
   $('slug').value='';$('slugWrap').hidden=Boolean(c);
   $('order').value=c?c.order||10:10;
   $('keyterms').value=c?(c.keyterms||[]).join(', '):'';
@@ -213,7 +254,7 @@ function edit(c){
   const vs=(c&&c.voice_settings)||{};
   $('vs_stability').value=vs.stability??0.5;$('vs_similarity').value=vs.similarity_boost??0.9;showVs();
   $('photo').value='';
-  $('framing').value=c?c.framing||'bust':'standing';
+  $('framing').value=c&&['bust','portrait','standing'].includes(c.framing)?c.framing:'bust';
   $('intro').value='';$('removeIntro').checked=false;
   $('introPreview').src=c&&c.introVersion?`/api/image?id=${encodeURIComponent(c.id)}&kind=intro&v=${c.introVersion}`:'';
   $('removeIntroWrap').hidden=!(c&&c.introVersion);
@@ -237,16 +278,13 @@ $('vsPlay').addEventListener('click',async()=>{
   $('vsPlay').disabled=false;
 });
 
-$('photo').addEventListener('change',()=>{const f=$('photo').files[0];if(f)$('preview').src=URL.createObjectURL(f);});
+$('photo').addEventListener('change',()=>{const f=$('photo').files[0];if(f){$('preview').src=URL.createObjectURL(f);checkPhoto(f);}});
 $('intro').addEventListener('change',()=>{
   const f=$('intro').files[0];if(!f)return;
   if(f.size>4.5*1024*1024){msg('סרטון הכניסה גדול מ-4.5MB. צריך לכווץ אותו או לקצר','err');$('intro').value='';return;}
   $('introPreview').src=URL.createObjectURL(f);
 });
-$('txt').addEventListener('change',async()=>{
-  for(const f of $('txt').files){const t=await f.text();$('knowledge').value+=( $('knowledge').value?'\n\n':'')+t;}
-  $('txt').value='';
-});
+
 $('play').addEventListener('click',()=>{
   const v=voices.find(x=>x.voice_id===$('voice').value);
   if(!v||!v.preview_url){msg('אין דוגמה לקול הזה','err');return;}
@@ -268,15 +306,21 @@ $('clone').addEventListener('click',async()=>{
 
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(sources.some(x=>x.busy)){msg('מחכים שכל הקבצים יסיימו להיקרא','err');return;}
+  const newPhoto=$('photo').files.length>0;
   const fd=new FormData($('form'));
   fd.set('published',$('published').checked?'true':'false');
-  if(!$('photo').files.length) fd.delete('photo');
+  fd.set('sources',JSON.stringify(sources.map(x=>({name:x.name,text:x.text}))));
+  if(!newPhoto) fd.delete('photo');
   if(!$('intro').files.length) fd.delete('intro');
   fd.set('remove_intro',$('removeIntro').checked?'true':'false');
   $('save').disabled=true;msg('שומר...');
   try{
     const c=await api('save',{method:'POST',body:fd});
     all=await api('list');edit(all.find(x=>x.id===c.id));msg('נשמר','ok');
+    // A new photo starts the full-body pipeline (existing characters are never regenerated by a plain save).
+    const cur=all.find(x=>x.id===c.id);
+    if(cur&&cur.imageVersion&&newPhoto) runBody(cur);
   }catch(e){msg(e.message,'err');}
   $('save').disabled=false;
 });
@@ -287,6 +331,225 @@ $('remove').addEventListener('click',async()=>{
   if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='ללחוץ שוב כדי למחוק לצמיתות';setTimeout(()=>{b.dataset.armed='';b.textContent='מחיקת הדמות';},4000);return;}
   try{await api('delete',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:sel.id})});all=await api('list');blank();msg('נמחק','ok');}
   catch(e){msg(e.message,'err');}
+});
+
+// ---------- Materials: many files + free text ----------
+const kb=n=>n>=1000?Math.round(n/1000)+' אלף תווים':n+' תווים';
+function renderSources(){
+  $('sources').innerHTML=sources.map((x,i)=>`<li class="${x.busy?'busy':''}"><b>${esc(x.name)}</b><small>${x.busy?esc(x.busy):x.err?'<span style="color:var(--red)">'+esc(x.err)+'</span>':kb((x.text||'').length)}</small>${x.busy?'':`<button type="button" data-i="${i}">הסרה</button>`}</li>`).join('');
+  const total=sources.reduce((a,x)=>a+(x.text||'').length,0)+$('knowledge_free').value.length;
+  $('kSize').textContent=total?`סך הכול: ${kb(total)}`+(total>250000?'. זה הרבה מאוד חומר, השיחה עלולה להאט. כדאי להשאיר רק את המקורות החשובים':''):'';
+}
+$('knowledge_free').addEventListener('input',renderSources);
+$('sources').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b){sources.splice(Number(b.dataset.i),1);renderSources();}});
+$('drop').addEventListener('click',()=>$('srcFiles').click());
+$('drop').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('srcFiles').click();}});
+$('drop').addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('over');});
+$('drop').addEventListener('dragleave',()=>$('drop').classList.remove('over'));
+$('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('over');addFiles(e.dataTransfer.files);});
+$('srcFiles').addEventListener('change',()=>{addFiles($('srcFiles').files);$('srcFiles').value='';});
+function loadScript(src){return new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=()=>no(new Error('טעינת רכיב נכשלה'));document.head.appendChild(t);});}
+async function pdfText(f){
+  await loadScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let out=[];
+  for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();out.push(tc.items.map(t=>t.str).join(' '));}
+  return out.join('\n');
+}
+async function docxText(f){
+  await loadScript('https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js');
+  return (await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value;
+}
+async function mediaText(f){
+  if(f.size>5.5*1024*1024) throw new Error('גדול מ-5MB, צריך לקצר או לכווץ');
+  const fd=new FormData();fd.append('file',f);
+  return (await api('transcribe',{method:'POST',body:fd})).text;
+}
+async function readFile(x,f){
+  const n=f.name.toLowerCase();
+  try{
+    if(n.endsWith('.pdf')){x.busy='קורא PDF...';renderSources();x.text=await pdfText(f);}
+    else if(n.endsWith('.docx')){x.busy='קורא Word...';renderSources();x.text=await docxText(f);}
+    else if(/^(audio|video)\//.test(f.type)||/\.(mp3|m4a|wav|ogg|mp4|mov|webm)$/.test(n)){x.busy='מתמלל לעברית...';renderSources();x.text=await mediaText(f);}
+    else{x.text=await f.text();}
+    x.text=(x.text||'').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+    if(!x.text) x.err='לא נמצא בו טקסט';
+  }catch(e){x.err=e.message;x.text='';}
+  x.busy='';renderSources();
+}
+function addFiles(files){
+  for(const f of files){const x={name:f.name,text:'',busy:'ממתין...'};sources.push(x);readFile(x,f);}
+  renderSources();
+}
+
+// ---------- Photo check (in the browser, no extra service) ----------
+let faceDet=null;
+async function detector(){
+  if(faceDet) return faceDet;
+  const V=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const fs=await V.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  faceDet=await V.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite'},runningMode:'IMAGE',minDetectionConfidence:0.5});
+  return faceDet;
+}
+function imgFrom(src){return new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=()=>no(new Error('התמונה לא נטענה'));i.src=src;});}
+// Faces in an image; also tries the upper middle part enlarged, where a small full-body face sits.
+async function faces(img){
+  const d=await detector();
+  let r=d.detect(img).detections;
+  if(r.length) return r.map(x=>({...x.boundingBox,kp:x.keypoints}));
+  const W=img.naturalWidth,H=img.naturalHeight,cw=Math.round(W*0.6),ch=Math.round(H*0.35),cx=Math.round(W*0.2);
+  const c=document.createElement('canvas');c.width=cw*2;c.height=ch*2;c.getContext('2d').drawImage(img,cx,0,cw,ch,0,0,cw*2,ch*2);
+  r=d.detect(c).detections;
+  return r.map(x=>({originX:cx+x.boundingBox.originX/2,originY:x.boundingBox.originY/2,width:x.boundingBox.width/2,height:x.boundingBox.height/2,kp:x.keypoints.map(k=>({x:(cx+k.x*cw*2/2)/W,y:(k.y*ch*2/2)/H}))}));
+}
+function sharpness(img,b){
+  const s=160,c=document.createElement('canvas');c.width=s;c.height=s;const g=c.getContext('2d');
+  g.drawImage(img,b.originX,b.originY,b.width,b.height,0,0,s,s);
+  const d=g.getImageData(0,0,s,s).data,L=new Float32Array(s*s);
+  for(let i=0;i<s*s;i++)L[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
+  let sum=0,sq=0,n=0,lum=0;
+  for(let y=1;y<s-1;y++)for(let x=1;x<s-1;x++){const i=y*s+x;const v=4*L[i]-L[i-1]-L[i+1]-L[i-s]-L[i+s];sum+=v;sq+=v*v;n++;lum+=L[i];}
+  const m=sum/n;return {sharp:sq/n-m*m,lum:lum/n};
+}
+async function checkPhoto(f){
+  const box=$('photoCheck');box.hidden=false;box.className='notice';box.textContent='בודק את התמונה...';$('photoActions').hidden=true;
+  const probs=[];
+  try{
+    const img=await imgFrom(URL.createObjectURL(f));
+    const W=img.naturalWidth,H=img.naturalHeight;
+    if(Math.min(W,H)<600) probs.push('התמונה קטנה מדי (פחות מ-600 פיקסלים). צריך תמונה באיכות גבוהה יותר');
+    if(W>H*1.05) probs.push('התמונה רוחבית. עדיפה תמונה אנכית, מהחזה ומעלה');
+    const fs=await faces(img);
+    if(!fs.length) probs.push('לא מצאתי פנים בתמונה. צריך תמונה שרואים בה את הפנים בבירור');
+    else if(fs.length>1) probs.push('יש בתמונה יותר מאדם אחד. צריך תמונה של הדמות לבד');
+    else{
+      const b=fs[0];
+      if(b.width/W<0.18) probs.push('הפנים קטנות מדי בתמונה. נסו תמונה קרובה יותר, מהחזה ומעלה');
+      const k=b.kp||[];
+      if(k.length>=3){const eyeMid=(k[0].x+k[1].x)/2,eyeD=Math.abs(k[0].x-k[1].x)||0.01;if(Math.abs(k[2].x-eyeMid)/eyeD>0.28) probs.push('הראש מסובב הצידה. צריך מבט ישר למצלמה');}
+      const q=sharpness(img,b);
+      if(q.sharp<60) probs.push('הפנים לא חדות מספיק (התמונה מטושטשת)');
+      if(q.lum<55) probs.push('הפנים חשוכות מדי. צריך תמונה עם תאורה טובה יותר');
+      if(q.lum>225) probs.push('הפנים בהירות מדי (שרופות מאור)');
+    }
+  }catch(e){probs.push('לא הצלחתי לבדוק את התמונה ('+e.message+')');}
+  photoState={ok:!probs.length,file:true};
+  if(probs.length){box.className='notice';box.innerHTML='<b>כדאי להחליף את התמונה:</b><br>'+probs.map(esc).join('<br>');$('photoActions').hidden=false;}
+  else{box.className='notice good';box.textContent='התמונה טובה. אפשר לשמור.';}
+}
+$('photoReplace').addEventListener('click',()=>$('photo').click());
+$('photoAiOpen').addEventListener('click',()=>{$('aiBox').hidden=false;if(!$('aiDesc').value)$('aiDesc').value=$('persona').value.split('\n')[0].slice(0,200);});
+
+// ---------- Higgsfield (through /api/hf, the key stays on the server) ----------
+async function hf(model,input){
+  const r=await fetch('/api/hf?action=submit',{method:'POST',headers:{'x-admin-password':pw,'content-type':'application/json'},body:JSON.stringify({model,input})});
+  const d=await r.json().catch(()=>({}));if(!r.ok||!d.request_id) throw new Error(d.error||('Higgsfield '+r.status));
+  for(let i=0;i<180;i++){
+    await new Promise(z=>setTimeout(z,i<3?4000:6000));
+    const s=await (await fetch('/api/hf?action=status&id='+d.request_id,{headers:{'x-admin-password':pw}})).json().catch(()=>({}));
+    if(s.status==='completed') return s;
+    if(['failed','nsfw','canceled'].includes(s.status)) throw new Error(s.status==='nsfw'?'Higgsfield סירב לתוכן':(s.error||'היצירה נכשלה'));
+  }
+  throw new Error('היצירה לקחה יותר מדי זמן');
+}
+const outImg=s=>s.images&&s.images[0]&&s.images[0].url;
+const outVid=s=>s.video&&s.video.url;
+async function sceneSave(id,kind,url){
+  const r=await fetch(`/api/scene?id=${encodeURIComponent(id)}&kind=${kind}&url=${encodeURIComponent(url)}`,{method:'POST',headers:{'x-admin-password':pw}});
+  const d=await r.json().catch(()=>({}));if(!r.ok) throw new Error(d.error||('שמירה נכשלה '+r.status));return d;
+}
+async function scenePut(id,kind,blob){
+  const r=await fetch(`/api/scene?id=${encodeURIComponent(id)}&kind=${kind}`,{method:'PUT',headers:{'x-admin-password':pw,'content-type':blob.type||'image/jpeg'},body:blob});
+  const d=await r.json().catch(()=>({}));if(!r.ok) throw new Error(d.error||('שמירה נכשלה '+r.status));return d;
+}
+const site=location.origin;
+
+// AI portrait: improves the uploaded photo, or invents one from the description.
+$('aiGen').addEventListener('click',async()=>{
+  const desc=$('aiDesc').value.trim();
+  if(!desc&&!(sel&&sel.imageVersion)){$('aiMsg').textContent='צריך תיאור';return;}
+  $('aiGen').disabled=true;$('aiMsg').textContent='מייצר, בערך דקה...';$('aiResult').hidden=true;
+  try{
+    const base='Photorealistic chest-up portrait, vertical 2:3. The person looks straight into the camera, head straight, calm and warm, mouth closed with a slight natural smile, relaxed shoulders. Soft even natural light on the face, sharp focus, plain light background, high detail, no text, no watermark.';
+    let s;
+    if(sel&&sel.imageVersion&&!$('photo').files.length){
+      s=await hf('bytedance/seedream/v5.0/pro/edit',{prompt:`${base} Keep the exact same person, face, age, hair, beard, glasses and identity as in the reference image. ${desc}`,image_urls:[`${site}/api/image?id=${encodeURIComponent(sel.id)}&v=${sel.imageVersion}`],resolution:'2k',aspect_ratio:'2:3'});
+    }else{
+      s=await hf('bytedance/seedream/v5.0/pro/text-to-image',{prompt:`${base} The person: ${desc}`,resolution:'2k',aspect_ratio:'2:3'});
+    }
+    const u=outImg(s);if(!u) throw new Error('לא התקבלה תמונה');
+    $('aiImg').src=u;$('aiImg').dataset.url=u;$('aiResult').hidden=false;$('aiMsg').textContent='';
+  }catch(e){$('aiMsg').textContent=e.message;}
+  $('aiGen').disabled=false;
+});
+$('aiUse').addEventListener('click',async()=>{
+  try{
+    const b=await (await fetch('/api/hf?action=file&url='+encodeURIComponent($('aiImg').dataset.url),{headers:{'x-admin-password':pw}})).blob();
+    const f=new File([b],'ai-portrait.jpg',{type:b.type||'image/jpeg'});
+    const dt=new DataTransfer();dt.items.add(f);$('photo').files=dt.files;$('preview').src=URL.createObjectURL(f);
+    $('aiBox').hidden=true;checkPhoto(f);msg('התמונה הוכנסה. לוחצים שמירה','ok');
+  }catch(e){$('aiMsg').textContent='לא הצלחתי להכניס את התמונה: '+e.message;}
+});
+
+// ---------- Full body pipeline (same instructions we tuned by hand) ----------
+const P={
+  full:(setting)=>`Full-body photograph of the exact same person as in the reference image, standing naturally and facing the camera, looking directly into the camera with a calm, warm, slight closed-mouth smile. Arms relaxed at the sides, feet flat on the ground, the whole body visible from the top of the head to the shoes with a little space above the head. Keep the same face, age, hair, beard, glasses, skin and identity exactly as in the reference; keep the same clothing style, extended naturally to the full outfit. ${setting?`Setting: ${setting}, softly out of focus behind the person.`:'Plain soft light-gray studio background.'} Soft even natural light, photorealistic, sharp focus, high detail, vertical 2:3, no text, no watermark.`,
+  idle:'The person stands in place, calm and alive: natural breathing, a small shift of weight, hands relax, the person glances slightly to the side and back, blinks, then looks back at the camera with a warm friendly smile and a small nod. Clothes move softly. The person does not walk and does not speak. Static locked camera, full body always in frame, realistic, natural light.',
+  pushin:'One continuous shot. The camera smoothly and steadily dollies in from the full body to a chest-up framing of the same person, ending exactly on the final frame. The person stands still and calm, breathing naturally, looking at the camera with a gentle warm expression, mouth closed. Same person, same clothes, same light and background throughout. No cuts, no other movement.',
+  pullout:'One continuous shot. The camera smoothly and steadily dollies out from a chest-up framing to the full body of the same person, ending exactly on the final frame. The person stands still and calm, breathing naturally, looking at the camera, mouth closed. Same person, same clothes, same light and background throughout. No cuts, no other movement.'
+};
+function renderBody(c,state){
+  const st=$('bodyState');
+  if(state){st.textContent=state;return;}
+  if(!c||!c.imageVersion){st.textContent='נוצר אוטומטית אחרי השמירה הראשונה עם תמונה.';$('bodyPreview').hidden=true;$('bodyRun').hidden=true;return;}
+  $('bodyRun').hidden=false;
+  if(c.introVersion){
+    st.textContent=(!c.sceneFor||c.sceneFor===c.imageVersion)?'מוכן. הדמות עומדת בגוף מלא כשאף אחד לא מדבר, ומתקרבת לפנים כשמדברים איתה.':'התמונה הוחלפה מאז שהגוף המלא נוצר. כדאי ליצור מחדש.';
+    $('fullImg').src=c.fullVersion?`/api/image?id=${encodeURIComponent(c.id)}&kind=full&v=${c.fullVersion}`:`/api/image?id=${encodeURIComponent(c.id)}&v=${c.imageVersion}`;
+    $('idleVid').src=`/api/image?id=${encodeURIComponent(c.id)}&kind=intro&v=${c.introVersion}`;
+    $('bodyPreview').hidden=false;
+  }else{st.textContent='עוד לא נוצר גוף מלא לדמות הזו.';$('bodyPreview').hidden=true;}
+}
+// 2:3 chest-up crop around the face, the framing the live face uses.
+async function bustFrom(fullUrl){
+  const img=await imgFrom(fullUrl);const W=img.naturalWidth,H=img.naturalHeight;
+  const fs=await faces(img);
+  let cx=W/2,top=H*0.05,w=W*0.42;
+  if(fs.length){const b=fs.sort((a,b)=>b.width-a.width)[0];cx=b.originX+b.width/2;w=Math.max(b.width*3.0,W*0.3);top=b.originY-b.height*0.75;}
+  w=Math.min(w,W);let h=w*1.5;if(h>H){h=H;w=h/1.5;}
+  let x=Math.round(Math.min(Math.max(cx-w/2,0),W-w)),y=Math.round(Math.min(Math.max(top,0),H-h));
+  const c=document.createElement('canvas');c.width=800;c.height=1200;c.getContext('2d').drawImage(img,x,y,w,h,0,0,800,1200);
+  return await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.92));
+}
+let bodyBusy=false;
+async function runBody(c){
+  if(bodyBusy) return;bodyBusy=true;$('bodyRun').disabled=true;
+  const id=c.id,enc=encodeURIComponent(id),step=(n,t)=>renderBody(null,`יוצר גוף מלא, שלב ${n} מתוך 4: ${t}. להשאיר את הדף פתוח.`);
+  try{
+    step(1,'תמונת גוף מלא');
+    const full=await hf('bytedance/seedream/v5.0/pro/edit',{prompt:P.full(c.setting||''),image_urls:[`${site}/api/image?id=${enc}&v=${c.imageVersion}`],resolution:'2k',aspect_ratio:'2:3'});
+    const fullUrl=outImg(full);if(!fullUrl) throw new Error('לא התקבלה תמונת גוף מלא');
+    const f1=await sceneSave(id,'full',fullUrl);
+    step(2,'פנים לשיחה החיה');
+    const fullLocal=`${site}/api/image?id=${enc}&kind=full&v=${Date.now()}`;
+    const bust=await bustFrom(fullLocal);
+    const p1=await scenePut(id,'photo',bust);
+    const bustUrl=`${site}/api/image?id=${enc}&v=${p1.imageVersion}`,fullPub=`${site}/api/image?id=${enc}&kind=full&v=${Date.now()}`;
+    step(3,'שלושה סרטוני תנועה (כמה דקות)');
+    const v=(prompt,a,b,dur)=>hf('bytedance/seedance-2.5/image-to-video',{prompt,image_url:a,end_image_url:b,duration:dur,resolution:'720p',generate_audio:false});
+    const [idle,pin,pout]=await Promise.all([v(P.idle,fullPub,fullPub,6),v(P.pushin,fullPub,bustUrl,4),v(P.pullout,bustUrl,fullPub,4)]);
+    step(4,'שמירה');
+    await sceneSave(id,'intro',outVid(idle));await sceneSave(id,'pushin',outVid(pin));await sceneSave(id,'pullout',outVid(pout));
+    all=await api('list');const cur=all.find(x=>x.id===id);renderList();if(sel&&sel.id===id){sel=cur;renderBody(cur);$('preview').src=`/api/image?id=${enc}&v=${cur.imageVersion}`;}
+    msg('הגוף המלא מוכן','ok');
+  }catch(e){renderBody(null,'יצירת הגוף המלא נכשלה: '+e.message+'. אפשר לנסות שוב.');}
+  bodyBusy=false;$('bodyRun').disabled=false;
+}
+$('bodyRun').addEventListener('click',()=>{
+  if(!sel||!sel.imageVersion) return;
+  const b=$('bodyRun');
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='ללחוץ שוב כדי ליצור מחדש (עולה כמה דולרים)';setTimeout(()=>{b.dataset.armed='';b.textContent='יצירת גוף מלא מחדש';},5000);return;}
+  b.dataset.armed='';b.textContent='יצירת גוף מלא מחדש';runBody(sel);
 });
 }
 </script>

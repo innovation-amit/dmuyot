@@ -131,7 +131,7 @@ const intro=$('intro');
 // Scene mode (?scene=1): after 20s of silence the character steps back to a full-body idle loop.
 // Moving between the live face and the full body uses pre-rendered camera moves (push-in / pull-out)
 // that start and end on the exact frames of the two shots, so it reads as one continuous camera.
-const SCENE=new URLSearchParams(location.search).has('scene');
+const SCENE=!new URLSearchParams(location.search).has('noscene');
 const loopV=$('loop'),trV=$('tr');let loopOn=false,lastState='',mode='face',moving=false,idleTimer=null;
 const IDLE_MS=20000;
 const vurl=k=>`/api/image?id=${encodeURIComponent(current.id)}&kind=${k}&v=${current.introVersion||0}`;
