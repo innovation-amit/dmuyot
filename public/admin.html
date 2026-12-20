@@ -100,6 +100,19 @@ summary{cursor:pointer;font-weight:800}
 <label for="voice">קול</label>
 <select id="voice" name="voice_id"></select>
 <div class="bar" style="margin-top:8px"><button type="button" class="sec" id="play">השמעת דוגמה</button></div>
+<details id="vsBox">
+<summary>הגדרות קול (כמו ב-ElevenLabs)</summary>
+<label for="vs_stability">יציבות: <b id="vs_stability_v"></b></label>
+<p class="hint">נמוך = יותר רגש וגיוון, אבל פחות צפוי. גבוה = אחיד ויציב, אבל יותר מונוטוני</p>
+<input type="range" id="vs_stability" name="voice_stability" min="0" max="1" step="0.05" value="0.5">
+<label for="vs_similarity">דמיון לקול המקורי: <b id="vs_similarity_v"></b></label>
+<p class="hint">גבוה = נאמן יותר לקול שנבחר. גבוה מדי עלול להעתיק גם רעשים מההקלטה</p>
+<input type="range" id="vs_similarity" name="voice_similarity" min="0" max="1" step="0.05" value="0.9">
+<label for="vs_text">משפט לבדיקה</label>
+<input type="text" id="vs_text" value="שלום, נעים מאוד. על מה תרצו לדבר היום?">
+<div class="bar" style="margin-top:8px"><button type="button" class="sec" id="vsPlay">השמעה עם ההגדרות האלה</button><button type="button" class="sec" id="vsReset">חזרה לברירת מחדל</button></div>
+<p class="hint">ההגדרות נשמרות לדמות כשלוחצים שמירה, ונכנסות לשיחה הבאה</p>
+</details>
 <details>
 <summary>שיבוט קול חדש מהקלטה</summary>
 <p class="hint">2 עד 3 דקות של דיבור נקי, בלי מוזיקה ורעשי רקע. רק בהסכמת האדם. קול של אדם חי עובד רק אחרי שהוא עצמו מאמת אותו ב-ElevenLabs.</p>
@@ -197,6 +210,8 @@ function edit(c){
   $('heygen_avatar_id').value=c?c.heygen_avatar_id||'':'';
   $('published').checked=c?Boolean(c.published):false;
   $('voice').value=c?c.voice_id||'':'';
+  const vs=(c&&c.voice_settings)||{};
+  $('vs_stability').value=vs.stability??0.5;$('vs_similarity').value=vs.similarity_boost??0.9;showVs();
   $('photo').value='';
   $('framing').value=c?c.framing||'bust':'standing';
   $('intro').value='';$('removeIntro').checked=false;
@@ -206,6 +221,21 @@ function edit(c){
   $('remove').hidden=!c;
 }
 $('new').addEventListener('click',blank);
+function showVs(){$('vs_stability_v').textContent=Number($('vs_stability').value).toFixed(2);$('vs_similarity_v').textContent=Number($('vs_similarity').value).toFixed(2);}
+$('vs_stability').addEventListener('input',showVs);$('vs_similarity').addEventListener('input',showVs);
+$('vsReset').addEventListener('click',()=>{$('vs_stability').value=0.5;$('vs_similarity').value=0.9;showVs();});
+$('vsPlay').addEventListener('click',async()=>{
+  const voice_id=$('voice').value,text=$('vs_text').value.trim();
+  if(!voice_id||!text){msg('צריך לבחור קול ולכתוב משפט','err');return;}
+  $('vsPlay').disabled=true;msg('מייצר דוגמה...');
+  try{
+    const r=await fetch('/api/admin?action=tts',{method:'POST',headers:{'x-admin-password':pw,'content-type':'application/json'},
+      body:JSON.stringify({voice_id,text,stability:Number($('vs_stability').value),similarity_boost:Number($('vs_similarity').value)})});
+    if(!r.ok){let m=r.status+'';try{m=(await r.json()).error||m}catch(_){}throw new Error(m);}
+    const a=$('audio');a.src=URL.createObjectURL(await r.blob());await a.play();msg('');
+  }catch(e){msg('ההשמעה נכשלה: '+e.message,'err');}
+  $('vsPlay').disabled=false;
+});
 
 $('photo').addEventListener('change',()=>{const f=$('photo').files[0];if(f)$('preview').src=URL.createObjectURL(f);});
 $('intro').addEventListener('change',()=>{
