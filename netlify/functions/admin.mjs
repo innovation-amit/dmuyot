@@ -83,6 +83,7 @@ async function save(form) {
       similarity_boost: clamp01(form.get("voice_similarity"), existing?.voice_settings?.similarity_boost ?? 0.9),
     },
     setting: field("setting"),
+    appearance: field("appearance"),
     framing: FRAMINGS.includes(field("framing")) ? field("framing") : existing?.framing || "bust",
     updated_at: new Date().toISOString(),
   };
