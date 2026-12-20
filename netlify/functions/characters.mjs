@@ -1,7 +1,9 @@
 // GET /api/characters : the gallery list (public fields, published characters only)
-import { json, listAll, publicView } from "./_lib.mjs";
+// With the admin password and ?all=1 it also returns drafts (for testing in the admin).
+import { isAdmin, json, listAll, publicView } from "./_lib.mjs";
 
-export default async () => {
+export default async (req) => {
   const all = await listAll();
-  return json(all.filter((c) => c.published).map(publicView));
+  const drafts = new URL(req.url).searchParams.get("all") === "1" && isAdmin(req);
+  return json(all.filter((c) => drafts || c.published).map(publicView));
 };
