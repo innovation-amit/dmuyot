@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ניהול דמויות</title>
 <style>
+#testPanel{position:fixed;top:0;left:0;bottom:0;width:min(460px,45vw);background:#fff;box-shadow:0 0 24px rgba(0,0,0,.18);z-index:50;display:flex;flex-direction:column}
+#testPanel[hidden]{display:none}
+#testPanel .th{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid #e5e5e5}
+#testPanel .th b{flex:1}
+#testPanel iframe{flex:1;border:0;width:100%}
+#testPanel .tip{font-size:13px;padding:8px 12px;margin:0;background:#f6f7f9}
+body.testing main,body.testing .wrap{margin-left:min(460px,45vw)}
 @font-face{font-family:A;src:url(/fonts/as400.ttf);font-weight:400;font-display:swap}
 @font-face{font-family:A;src:url(/fonts/as800.ttf);font-weight:800;font-display:swap}
 :root{--navy:#14365e;--mute:#4c5f78;--line:#d5dde8;--soft:#f3f6fa;--red:#b3364a}
@@ -182,6 +189,7 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 
 <div class="bar">
 <button type="submit" id="save">שמירה</button>
+<button type="button" class="sec" id="testBtn" hidden>בדיקת הדמות</button>
 <a class="sec-link" id="tryIt" href="/" target="_blank" hidden>לשיחה עם הדמות</a>
 <button type="button" class="del" id="remove" hidden>מחיקת הדמות</button>
 <span id="msg"></span>
@@ -255,7 +263,7 @@ function edit(c){
   sources=c&&Array.isArray(c.sources)?c.sources.map(x=>({name:x.name,text:x.text})):[];renderSources();
   photoState={ok:true,file:false};$('photoCheck').hidden=true;$('photoActions').hidden=true;$('aiBox').hidden=true;$('aiResult').hidden=true;
   renderBody(c);
-  $('tryIt').hidden=!(c&&c.published);
+  $('tryIt').hidden=!(c&&c.published);$('testBtn').hidden=!c;if(!c||(testFor&&testFor!==c.id))closeTest();
   $('guide').hidden=Boolean(c);
   $('slug').value='';$('slugWrap').hidden=Boolean(c);
   $('order').value=c?c.order||10:10;
@@ -618,6 +626,19 @@ $('bodyRun').addEventListener('click',()=>{
   b.dataset.armed='';b.textContent='יצירת גוף מלא מחדש';runBody(sel);
 });
 }
+</script>
+<div id="testPanel" hidden>
+<div class="th"><b id="testTitle">בדיקה</b><button type="button" class="sec" id="testRe">שיחה חדשה</button><button type="button" class="sec" id="testX">סגירה</button></div>
+<p class="tip">מדברים עם הדמות כאן. משהו לא עובד? משנים בטופס, לוחצים שמירה ואז "שיחה חדשה". הדמות לא מופיעה באתר עד שמסמנים "מופיע באתר הדמויות".</p>
+<iframe id="testFrame" allow="microphone; autoplay"></iframe>
+</div>
+<script>
+let testFor=null;
+function openTest(){ if(!sel) return; testFor=sel.id; $('testTitle').textContent='בדיקה: '+sel.name; $('testFrame').src='/?test='+encodeURIComponent(sel.id)+'&t='+Date.now(); $('testPanel').hidden=false; document.body.classList.add('testing'); }
+function closeTest(){ testFor=null; $('testFrame').src='about:blank'; $('testPanel').hidden=true; document.body.classList.remove('testing'); }
+$('testBtn').addEventListener('click',openTest);
+$('testRe').addEventListener('click',openTest);
+$('testX').addEventListener('click',closeTest);
 </script>
 </body>
 </html>
