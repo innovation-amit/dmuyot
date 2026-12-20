@@ -52,7 +52,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 .ptt{display:block;margin:0 auto;width:min(100%,420px);min-height:64px;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none}
 .modesw{font-size:14px;color:inherit;opacity:.75}
 .ptt.on{background:#2f7259}
-.ai{position:absolute;top:10px;inset-inline-start:10px;z-index:2;background:rgba(255,255,255,.92);color:var(--navy);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-size:13px}
+.ai{text-align:center;color:var(--navy);opacity:.7;font-size:11.5px;margin:0 auto 6px;line-height:1.4}
 .state{text-align:center;font-weight:800;min-height:1.6em;color:var(--mute)}
 .state.listen{color:#2f7259}.state.think{color:var(--navy)}.state.speak{color:var(--navy)}
 .state.think::after{content:'';display:inline-block;width:1.2em;text-align:start;animation:dots 1.2s steps(4) infinite}
@@ -76,8 +76,8 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 <section class="grid" id="pick"></section>
 
 <section id="talk" hidden>
-<div class="stage" id="stage">
 <div class="ai">דמות דיגיטלית שנוצרה בבינה מלאכותית</div>
+<div class="stage" id="stage">
 <div class="idle" id="idle"><img id="face" alt="" hidden><button id="start">התחלת שיחה</button><p>החיבור לוקח בערך 10 שניות</p><p><a href="#" id="modeSw" class="modesw"></a></p></div>
 <video id="vid" autoplay playsinline></video>
 <video id="intro" muted playsinline preload="auto"></video>
