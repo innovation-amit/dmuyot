@@ -5,55 +5,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ניהול דמויות</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0d1420;--panel:#152033;--line:#26344d;--ink:#eef2f8;--mute:#9aa8bd;--acc:#2f7bff;--red:#e5484d;--ok:#2fbf71}
+:root{--navy:#14365e;--lime:#d2de3b;--cyan:#2dade0;--teal:#20c19e;--slate:#434f58;--mute:#5e6a74;--bg:#f4f7fb;--panel:#fff;--line:#dfe6ee;--field:#f7f9fc;--red:#c43c50}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--slate);font:16px/1.55 Assistant,system-ui,sans-serif}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-header{max-width:1100px;margin:0 auto;padding:24px 16px 8px;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
-h1{margin:0;font-size:clamp(28px,5vw,40px);line-height:1.05;font-weight:800}
-a{color:#8fb6ff}
-main{max-width:1100px;margin:0 auto;padding:12px 16px 40px}
-.panel{background:var(--panel);border-radius:18px;padding:20px}
-.layout{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:16px;align-items:start}
+.top{background:var(--navy);border-bottom:6px solid var(--lime)}
+header{max-width:1100px;margin:0 auto;padding:22px 20px;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+.kick{margin:0 0 2px;color:var(--lime);font-weight:700;font-size:14px}
+h1{margin:0;font-size:clamp(26px,4.5vw,38px);line-height:1.05;font-weight:800;color:#fff}
+header a{color:#fff;font-weight:600}
+a{color:var(--navy)}
+main{max-width:1100px;margin:0 auto;padding:24px 20px 40px}
+.panel{background:var(--panel);border-radius:20px;padding:22px;box-shadow:0 2px 0 var(--line),0 10px 26px rgba(20,54,94,.07)}
+.layout{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:800px){.layout{grid-template-columns:minmax(0,1fr)}}
 .list{display:grid;gap:8px}
-.item{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;background:#1b2840;cursor:pointer;border:2px solid transparent}
-.item.sel{border-color:var(--acc)}
-.item img,.item .ph{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top;background:#22314d;display:grid;place-items:center;font-weight:800;flex:none}
-.item b{display:block}
+.item{display:flex;gap:10px;align-items:center;padding:10px;border-radius:14px;background:var(--field);cursor:pointer;border:2px solid transparent}
+.item:hover{border-color:var(--line)}
+.item.sel{border-color:var(--cyan);background:#eaf6fc}
+.item img,.item .ph{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top;background:linear-gradient(160deg,var(--cyan),var(--navy));color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+.item b{display:block;color:var(--navy)}
 .item small{color:var(--mute)}
-.badge{font-size:12px;padding:2px 8px;border-radius:999px;background:#22314d;color:var(--mute);margin-inline-start:auto}
-.badge.on{background:#153d2a;color:#8ff0b8}
-label{display:block;font-weight:700;margin:16px 0 6px}
+.badge{font-size:12px;padding:2px 9px;border-radius:999px;background:#e6ebf1;color:var(--mute);margin-inline-start:auto;font-weight:700}
+.badge.on{background:#e3f7f1;color:#12795f}
+label{display:block;font-weight:700;margin:18px 0 6px;color:var(--navy)}
 .hint{color:var(--mute);font-size:14px;font-weight:400;margin:0 0 6px}
-input[type=text],input[type=password],input[type=number],select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0f1928;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+input[type=text],input[type=password],input[type=number],select,textarea{width:100%;font:inherit;font-size:16px;color:var(--slate);background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 textarea{min-height:140px;resize:vertical}
-textarea.big{min-height:260px}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #8fb6ff;outline-offset:1px}
+textarea.big{min-height:220px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--cyan);outline-offset:1px}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}
-button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 22px;min-height:44px;cursor:pointer;color:#fff;background:var(--acc)}
-button.sec{background:var(--line)}
-button.del{background:transparent;color:#ff9b9e;border:1px solid #6b2a2d}
+button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 24px;min-height:44px;cursor:pointer;color:var(--navy);background:var(--lime)}
+button:hover{filter:brightness(.95)}
+button.sec{background:#fff;color:var(--navy);box-shadow:inset 0 0 0 2px var(--navy)}
+button.del{background:transparent;color:var(--red);box-shadow:inset 0 0 0 1px #e9b9c1}
 button:disabled{opacity:.6;cursor:default}
 .bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;align-items:center}
 .photo{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-.photo img{width:92px;height:138px;border-radius:12px;object-fit:cover;background:#0f1928}
-details{background:#0f1928;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:10px}
-summary{cursor:pointer;font-weight:700}
-.check{display:flex;gap:10px;align-items:center;margin-top:18px;font-weight:700}
-.check input{width:22px;height:22px}
+.photo img{width:92px;height:118px;border-radius:14px;object-fit:cover;object-position:top;background:var(--field);border:1px solid var(--line)}
+details{background:var(--field);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-top:14px}
+summary{cursor:pointer;font-weight:700;color:var(--navy)}
+.check{display:flex;gap:10px;align-items:center;margin-top:20px;font-weight:700;color:var(--navy)}
+.check input{width:22px;height:22px;accent-color:var(--teal)}
 #msg{min-height:1.5em;font-weight:700}
-#msg.err{color:#ff9b9e}#msg.ok{color:#8ff0b8}
+#msg.err{color:var(--red)}#msg.ok{color:#12795f}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header>
-<h1>ניהול דמויות</h1>
+<div class="top"><header>
+<div><p class="kick">רשת אמית</p><h1>ניהול דמויות</h1></div>
 <a href="/">לאתר הדמויות</a>
-</header>
+</header></div>
 <main>
 
 <section class="panel" id="login" style="max-width:420px">
