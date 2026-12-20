@@ -9,12 +9,12 @@ export default async (req) => {
   const id = q.get("id");
   if (!id) return new Response("missing id", { status: 400 });
   const kind = q.get("kind");
-  const key = ["intro", "pushin", "pullout"].includes(kind) ? `${id}--${kind}` : id;
+  const key = ["intro", "pushin", "pullout", "full"].includes(kind) ? `${id}--${kind}` : id;
   const res = await images().getWithMetadata(key, { type: "arrayBuffer" });
   if (!res) return new Response("not found", { status: 404 });
   const data = new Uint8Array(res.data);
   const headers = {
-    "content-type": res.metadata?.contentType || (key === id ? "image/jpeg" : "video/mp4"),
+    "content-type": res.metadata?.contentType || (key === id || kind === "full" ? "image/jpeg" : "video/mp4"),
     "cache-control": "public, max-age=300",
     "accept-ranges": "bytes",
   };

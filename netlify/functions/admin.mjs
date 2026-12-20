@@ -4,6 +4,7 @@
 //   POST save    multipart form: character fields + optional photo
 //   POST delete  {id}
 //   POST clone   multipart form: name + sample files -> new ElevenLabs voice
+//   POST transcribe multipart file -> {text} (ElevenLabs speech-to-text, Hebrew)
 //   POST tts     {voice_id, text, stability, similarity_boost} -> mp3 sample with those voice settings
 import { characters, fail, images, isAdmin, json, listAll, slug } from "./_lib.mjs";
 
@@ -23,6 +24,7 @@ export default async (req) => {
     if (action === "delete") return remove(await req.json());
     if (action === "clone") return clone(await req.formData());
     if (action === "tts") return tts(await req.json());
+    if (action === "transcribe") return transcribe(await req.formData());
     return fail("unknown action");
   } catch (e) {
     console.error(e);
@@ -68,7 +70,7 @@ async function save(form) {
     role: field("role"),
     greeting: field("greeting") || `שלום, אני ${name}. על מה בא לך לדבר?`,
     persona: field("persona"),
-    knowledge: field("knowledge"),
+    ...knowledgeFields(form, field),
     voice_id: field("voice_id"),
     keyterms: field("keyterms").split(",").map((s) => s.trim()).filter(Boolean),
     heygen_avatar_id: field("heygen_avatar_id"),
@@ -78,6 +80,7 @@ async function save(form) {
       stability: clamp01(form.get("voice_stability"), existing?.voice_settings?.stability ?? 0.5),
       similarity_boost: clamp01(form.get("voice_similarity"), existing?.voice_settings?.similarity_boost ?? 0.9),
     },
+    setting: field("setting"),
     framing: FRAMINGS.includes(field("framing")) ? field("framing") : existing?.framing || "bust",
     updated_at: new Date().toISOString(),
   };
@@ -98,7 +101,7 @@ async function save(form) {
     });
     c.introVersion = (existing?.introVersion || 0) + 1;
   } else if (field("remove_intro") === "true" && c.introVersion) {
-    await images().delete(`${id}--intro`);
+    for (const k of ["intro", "pushin", "pullout", "full"]) await images().delete(`${id}--${k}`);
     delete c.introVersion;
   }
 
@@ -110,7 +113,7 @@ async function remove({ id } = {}) {
   if (!id) return fail("missing id");
   await characters().delete(id);
   await images().delete(id);
-  await images().delete(`${id}--intro`);
+  for (const k of ["intro", "pushin", "pullout", "full"]) await images().delete(`${id}--${k}`);
   return json({ ok: true });
 }
 
@@ -152,4 +155,35 @@ async function tts({ voice_id, text, stability, similarity_boost } = {}) {
   });
   if (!r.ok) return fail(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 300)}`, 502);
   return new Response(await r.arrayBuffer(), { headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } });
+}
+
+// Materials: free text plus any number of named sources (files, transcripts).
+// The agent reads one "knowledge" text, so it is rebuilt here from the parts.
+function knowledgeFields(form, field) {
+  const free = field("knowledge_free") || (form.has("knowledge_free") ? "" : field("knowledge"));
+  let sources = [];
+  try {
+    sources = JSON.parse(String(form.get("sources") || "[]"))
+      .filter((s) => s && s.text)
+      .map((s) => ({ name: String(s.name || "מקור").slice(0, 120), text: String(s.text) }));
+  } catch {}
+  const parts = [free, ...sources.map((s) => `### מקור: ${s.name}\n${s.text.trim()}`)].filter(Boolean);
+  return { knowledge_free: free, sources, knowledge: parts.join("\n\n") };
+}
+
+async function transcribe(form) {
+  const key = process.env.ELEVEN_API_KEY;
+  if (!key) return fail("ELEVEN_API_KEY missing", 500);
+  const file = form.get("file");
+  if (!file || typeof file !== "object" || !file.size) return fail("חסר קובץ");
+  if (file.size > 5.5 * 1024 * 1024) return fail("הקובץ גדול מ-5.5MB. צריך לקצר או לכווץ אותו");
+  const body = new FormData();
+  body.append("model_id", "scribe_v1");
+  body.append("language_code", "heb");
+  body.append("file", file, file.name || "audio");
+  const r = await fetch(`${EL}/v1/speech-to-text`, { method: "POST", headers: { "xi-api-key": key }, body });
+  const text = await r.text();
+  if (!r.ok) return fail(`ElevenLabs ${r.status}: ${text.slice(0, 300)}`, 502);
+  const data = JSON.parse(text);
+  return json({ text: data.text || "" });
 }

@@ -37,6 +37,7 @@ export const publicView = (c) => ({
   imageVersion: c.imageVersion || 0,
   framing: c.framing || "bust",
   introVersion: c.introVersion || 0,
+  sceneVersion: c.sceneVersion || 0,
 });
 
 export async function listAll() {
