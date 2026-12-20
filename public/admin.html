@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ניהול דמויות</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1420;--panel:#152033;--line:#26344d;--ink:#eef2f8;--mute:#9aa8bd;--acc:#2f7bff;--red:#e5484d;--ok:#2fbf71}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{max-width:1100px;margin:0 auto;padding:24px 16px 8px;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(28px,5vw,40px);line-height:1.05;font-weight:800}
+a{color:#8fb6ff}
+main{max-width:1100px;margin:0 auto;padding:12px 16px 40px}
+.panel{background:var(--panel);border-radius:18px;padding:20px}
+.layout{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:800px){.layout{grid-template-columns:minmax(0,1fr)}}
+.list{display:grid;gap:8px}
+.item{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;background:#1b2840;cursor:pointer;border:2px solid transparent}
+.item.sel{border-color:var(--acc)}
+.item img,.item .ph{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top;background:#22314d;display:grid;place-items:center;font-weight:800;flex:none}
+.item b{display:block}
+.item small{color:var(--mute)}
+.badge{font-size:12px;padding:2px 8px;border-radius:999px;background:#22314d;color:var(--mute);margin-inline-start:auto}
+.badge.on{background:#153d2a;color:#8ff0b8}
+label{display:block;font-weight:700;margin:16px 0 6px}
+.hint{color:var(--mute);font-size:14px;font-weight:400;margin:0 0 6px}
+input[type=text],input[type=password],input[type=number],select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0f1928;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:140px;resize:vertical}
+textarea.big{min-height:260px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #8fb6ff;outline-offset:1px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}
+button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 22px;min-height:44px;cursor:pointer;color:#fff;background:var(--acc)}
+button.sec{background:var(--line)}
+button.del{background:transparent;color:#ff9b9e;border:1px solid #6b2a2d}
+button:disabled{opacity:.6;cursor:default}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;align-items:center}
+.photo{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.photo img{width:92px;height:138px;border-radius:12px;object-fit:cover;background:#0f1928}
+details{background:#0f1928;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:10px}
+summary{cursor:pointer;font-weight:700}
+.check{display:flex;gap:10px;align-items:center;margin-top:18px;font-weight:700}
+.check input{width:22px;height:22px}
+#msg{min-height:1.5em;font-weight:700}
+#msg.err{color:#ff9b9e}#msg.ok{color:#8ff0b8}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+<h1>ניהול דמויות</h1>
+<a href="/">לאתר הדמויות</a>
+</header>
+<main>
+
+<section class="panel" id="login" style="max-width:420px">
+<label for="pw">סיסמת ניהול</label>
+<input type="password" id="pw" autocomplete="current-password">
+<div class="bar"><button id="enter">כניסה</button><span id="loginMsg" class="hint"></span></div>
+</section>
+
+<section class="layout" id="app" hidden>
+<aside class="panel">
+<div class="bar" style="margin:0 0 12px"><button id="new">דמות חדשה</button></div>
+<div class="list" id="list"></div>
+</aside>
+
+<form class="panel" id="form" autocomplete="off">
+<input type="hidden" id="id" name="id">
+<div class="row">
+<div><label for="name">שם הדמות</label><input type="text" id="name" name="name" required></div>
+<div><label for="role">שורה מתחת לשם</label><input type="text" id="role" name="role" placeholder="למשל: מנכ&quot;ל רשת אמית"></div>
+</div>
+<div class="row">
+<div id="slugWrap"><label for="slug">מזהה באנגלית</label><p class="hint">אותיות ומספרים בלבד, למשל ben-gurion</p><input type="text" id="slug" name="slug" dir="ltr"></div>
+<div><label for="order">מיקום בגלריה</label><p class="hint">מספר קטן מופיע ראשון</p><input type="number" id="order" name="order" min="1" max="99" value="10"></div>
+</div>
+
+<label for="greeting">משפט פתיחה</label>
+<p class="hint">מה הדמות אומרת כשמתחילים שיחה</p>
+<input type="text" id="greeting" name="greeting">
+
+<label for="persona">מי הדמות ואיך היא מדברת</label>
+<p class="hint">בגוף שני: "אתה..." מי הוא, במה הוא מאמין, אילו מילים הוא אומר הרבה, ממה הוא נמנע</p>
+<textarea id="persona" name="persona" class="big"></textarea>
+
+<label for="knowledge">ידע וחומרים</label>
+<p class="hint">עובדות, תמלולים, ציטוטים. הדמות עונה מתוך מה שכתוב כאן</p>
+<textarea id="knowledge" name="knowledge" class="big"></textarea>
+<div class="bar" style="margin-top:8px"><label class="sec" style="margin:0"><input type="file" id="txt" accept=".txt,.md" multiple hidden><span class="hint" style="cursor:pointer;text-decoration:underline">הוספה מקובץ טקסט</span></label></div>
+
+<label for="photo">תמונה</label>
+<p class="hint">מבט ישר למצלמה, הבעה רגילה בלי חיוך רחב, ראש וכתפיים, תמונה אנכית, עד 4MB</p>
+<div class="photo"><img id="preview" alt=""><input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp"></div>
+
+<label for="voice">קול</label>
+<p class="hint">קול מוכן, או קול משובט שיצרתם. קול משובט של אדם חי עובד רק אחרי שהאדם עצמו מאמת אותו ב-ElevenLabs</p>
+<select id="voice" name="voice_id"></select>
+<div class="bar" style="margin-top:8px"><button type="button" class="sec" id="play">השמעת דוגמה</button></div>
+<details>
+<summary>שיבוט קול חדש מהקלטה</summary>
+<p class="hint">2 עד 3 דקות של דיבור נקי, בלי מוזיקה ורעשי רקע. רק בהסכמת האדם.</p>
+<label for="cloneName">שם הקול</label><input type="text" id="cloneName">
+<label for="cloneFiles">קבצי קול</label><input type="file" id="cloneFiles" accept="audio/*" multiple>
+<div class="bar"><button type="button" id="clone">שיבוט</button></div>
+</details>
+
+<label for="keyterms">מילים שחשוב שהמערכת תזהה</label>
+<p class="hint">שמות ומונחים, מופרדים בפסיקים</p>
+<input type="text" id="keyterms" name="keyterms">
+
+<div class="check"><input type="checkbox" id="published"><label for="published" style="margin:0">מופיע באתר הדמויות</label></div>
+
+<div class="bar">
+<button type="submit" id="save">שמירה</button>
+<button type="button" class="del" id="remove" hidden>מחיקת הדמות</button>
+<span id="msg"></span>
+</div>
+</form>
+</section>
+
+</main>
+<audio id="audio"></audio>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let pw='',all=[],voices=[],sel=null;
+try{pw=sessionStorage.getItem('dmuyot-pw')||''}catch(e){}
+
+async function api(action,opts={}){
+  const r=await fetch('/api/admin?action='+action,{...opts,headers:{...(opts.headers||{}),'x-admin-password':pw}});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(data.error||('שגיאה '+r.status));
+  return data;
+}
+function msg(t,kind){const m=$('msg');m.textContent=t;m.className=kind||'';}
+
+async function enter(){
+  pw=$('pw').value||pw;
+  try{
+    all=await api('list');
+    try{sessionStorage.setItem('dmuyot-pw',pw)}catch(e){}
+    $('login').hidden=true;$('app').hidden=false;
+    renderList();blank();loadVoices();
+  }catch(e){$('loginMsg').textContent=e.message==='wrong password'?'סיסמה שגויה':e.message;}
+}
+$('enter').addEventListener('click',enter);
+$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')enter();});
+if(pw) enter();
+
+async function loadVoices(keep){
+  try{voices=await api('voices');}catch(e){voices=[];msg('לא הצלחתי לטעון קולות: '+e.message,'err');}
+  const own=voices.filter(v=>v.category!=='premade'),pre=voices.filter(v=>v.category==='premade');
+  const opt=v=>`<option value="${esc(v.voice_id)}">${esc(v.name)}${v.gender?' · '+esc(v.gender):''}${v.age?' · '+esc(v.age):''}</option>`;
+  $('voice').innerHTML='<option value="">בחירת קול</option>'+
+    (own.length?`<optgroup label="הקולות שלנו">${own.map(opt).join('')}</optgroup>`:'')+
+    `<optgroup label="קולות מוכנים">${pre.map(opt).join('')}</optgroup>`;
+  $('voice').value=keep||(sel&&sel.voice_id)||'';
+}
+
+function renderList(){
+  $('list').innerHTML=all.map(c=>`<div class="item${sel&&sel.id===c.id?' sel':''}" data-id="${esc(c.id)}">`+
+    (c.imageVersion?`<img alt="" src="/api/image?id=${encodeURIComponent(c.id)}&v=${c.imageVersion}">`:`<div class="ph">${esc(c.name.slice(0,1))}</div>`)+
+    `<div><b>${esc(c.name)}</b><small>${esc(c.role)}</small></div><span class="badge${c.published?' on':''}">${c.published?'באוויר':'טיוטה'}</span></div>`).join('')
+    ||'<p class="hint">עוד אין דמויות.</p>';
+}
+$('list').addEventListener('click',e=>{const it=e.target.closest('.item');if(it) edit(all.find(c=>c.id===it.dataset.id));});
+
+function blank(){edit(null);}
+function edit(c){
+  sel=c;renderList();msg('');
+  $('id').value=c?c.id:'';
+  for(const k of ['name','role','greeting','persona','knowledge']) $(k).value=c?c[k]||'':'';
+  $('slug').value='';$('slugWrap').hidden=Boolean(c);
+  $('order').value=c?c.order||10:10;
+  $('keyterms').value=c?(c.keyterms||[]).join(', '):'';
+  $('published').checked=c?Boolean(c.published):false;
+  $('voice').value=c?c.voice_id||'':'';
+  $('photo').value='';
+  $('preview').src=c&&c.imageVersion?`/api/image?id=${encodeURIComponent(c.id)}&v=${c.imageVersion}`:'';
+  $('remove').hidden=!c;
+}
+$('new').addEventListener('click',blank);
+
+$('photo').addEventListener('change',()=>{const f=$('photo').files[0];if(f)$('preview').src=URL.createObjectURL(f);});
+$('txt').addEventListener('change',async()=>{
+  for(const f of $('txt').files){const t=await f.text();$('knowledge').value+=( $('knowledge').value?'\n\n':'')+t;}
+  $('txt').value='';
+});
+$('play').addEventListener('click',()=>{
+  const v=voices.find(x=>x.voice_id===$('voice').value);
+  if(!v||!v.preview_url){msg('אין דוגמה לקול הזה','err');return;}
+  const a=$('audio');a.src=v.preview_url;a.play().catch(()=>{});
+});
+
+$('clone').addEventListener('click',async()=>{
+  const name=$('cloneName').value.trim(),files=$('cloneFiles').files;
+  if(!name||!files.length){msg('צריך שם וקובץ קול','err');return;}
+  const fd=new FormData();fd.append('name',name);for(const f of files)fd.append('files',f);
+  $('clone').disabled=true;msg('משבט קול...');
+  try{
+    const r=await api('clone',{method:'POST',body:fd});
+    await loadVoices(r.voice_id);
+    msg(r.requires_verification?'הקול נוצר. הוא יעבוד אחרי שהאדם יאמת אותו ב-ElevenLabs':'הקול נוצר ונבחר','ok');
+  }catch(e){msg(e.message,'err');}
+  $('clone').disabled=false;
+});
+
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const fd=new FormData($('form'));
+  fd.set('published',$('published').checked?'true':'false');
+  if(!$('photo').files.length) fd.delete('photo');
+  $('save').disabled=true;msg('שומר...');
+  try{
+    const c=await api('save',{method:'POST',body:fd});
+    all=await api('list');edit(all.find(x=>x.id===c.id));msg('נשמר','ok');
+  }catch(e){msg(e.message,'err');}
+  $('save').disabled=false;
+});
+
+$('remove').addEventListener('click',async()=>{
+  if(!sel) return;
+  const b=$('remove');
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='ללחוץ שוב כדי למחוק לצמיתות';setTimeout(()=>{b.dataset.armed='';b.textContent='מחיקת הדמות';},4000);return;}
+  try{await api('delete',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:sel.id})});all=await api('list');blank();msg('נמחק','ok');}
+  catch(e){msg(e.message,'err');}
+});
+}
+</script>
+</body>
+</html>
