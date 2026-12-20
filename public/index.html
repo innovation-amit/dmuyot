@@ -40,6 +40,8 @@ button.end,button.del{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2p
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--soft);display:none}
 #intro{object-fit:cover;z-index:1;transition:opacity .6s ease}
 #intro.out{opacity:0}
+#loop{object-fit:cover;z-index:1;transition:opacity .7s ease,transform .7s ease;transform-origin:50% 18%}
+#loop.zoom{opacity:0;transform:scale(2.2)}
 .idle{text-align:center;padding:24px}
 .idle img{width:140px;height:140px;border-radius:50%;object-fit:cover;object-position:50% 46%;display:block;margin:0 auto 18px}
 .idle p{color:var(--mute);margin:12px 0 0;font-size:15px}
@@ -77,6 +79,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 <div class="idle" id="idle"><img id="face" alt="" hidden><button id="start">התחלת שיחה</button><p>החיבור לוקח בערך 10 שניות</p></div>
 <video id="vid" autoplay playsinline></video>
 <video id="intro" muted playsinline preload="auto"></video>
+<video id="loop" muted loop playsinline preload="auto"></video>
 <div class="voice" id="voice">הפנים לא זמינות כרגע.<br>השיחה ממשיכה בקול.</div>
 </div>
 <div class="cap" id="cap"></div>
@@ -123,6 +126,26 @@ async function ask(text){
 }
 let room=null,micOn=true,capTimer,faceTimer,current=null,talking=false;
 const intro=$('intro');
+// Scene mode (?scene=1): a full-body idle loop plays between answers; when the character
+// starts speaking we zoom into the face and reveal the live avatar, then zoom back out.
+const SCENE=new URLSearchParams(location.search).has('scene');
+const FACE_AT={'moshe':'50% 20%','amnon':'50% 11%','ben-gurion':'50% 17%'};
+const loopV=$('loop');let loopOn=false,lastState='';
+function startLoop(){
+  if(!SCENE||!current||!current.introVersion) return;
+  loopV.src=`/api/image?id=${encodeURIComponent(current.id)}&kind=intro&v=${current.introVersion}`;
+  loopV.style.transformOrigin=FACE_AT[current.id]||'50% 18%';
+  loopV.onerror=()=>{loopOn=false;loopV.style.display='none';};
+  loopV.oncanplay=()=>{ if(!loopOn){loopOn=true;if(lastState==='speaking')loopV.classList.add('zoom');loopV.style.display='block';loopV.play().catch(()=>{});} };
+  loopV.load();
+}
+function sceneState(k){
+  lastState=k;
+  if(!SCENE||!loopOn) return;
+  if(k==='speaking'){ loopV.classList.add('zoom'); }
+  else if(k==='listening'||k==='idle'){ loopV.classList.remove('zoom'); loopV.play().catch(()=>{}); }
+}
+function stopLoop(){ loopOn=false;loopV.classList.remove('zoom');loopV.style.display='none';loopV.removeAttribute('src');loopV.load(); }
 let introPlaying=false,liveReady=false;
 
 // The walk-in clip plays while the live call connects; when both are done we fade to the live avatar.
@@ -215,7 +238,7 @@ async function start(){
       if(track.kind==='video'){
         clearTimeout(faceTimer);$('voice').style.display='none';
         track.attach(vid);vid.style.display='block';$('idle').style.display='none';st.textContent='מחובר. החזיקו את הכפתור או את מקש הרווח כדי לדבר.';
-        liveReady=true;hideIntro();
+        liveReady=true;hideIntro();startLoop();
       } else if(track.kind==='audio'){
         $('audio').appendChild(track.attach());
         clearTimeout(faceTimer);
@@ -223,7 +246,7 @@ async function start(){
       }
     });
     room.on(LK.RoomEvent.Disconnected,reset);
-    room.on(LK.RoomEvent.ParticipantAttributesChanged,(ch,p)=>{ if(p&&ch&&ch['lk.agent.state']) setState(ch['lk.agent.state']); });
+    room.on(LK.RoomEvent.ParticipantAttributesChanged,(ch,p)=>{ if(p&&ch&&ch['lk.agent.state']){ setState(ch['lk.agent.state']); sceneState(ch['lk.agent.state']); } });
     room.registerTextStreamHandler('lk.transcription',async(reader,info)=>{
       if(info.identity===room.localParticipant.identity) return;
       let txt='';
@@ -242,7 +265,7 @@ async function start(){
 }
 
 function reset(){
-  clearTimeout(faceTimer);
+  clearTimeout(faceTimer);stopLoop();
   introPlaying=false;liveReady=true;intro.style.display='none';intro.removeAttribute('src');
   vid.style.display='none';$('voice').style.display='none';$('idle').style.display='';$('start').disabled=false;
   $('mic').hidden=true;$('end').hidden=true;$('ptt').hidden=true;$('sugg').hidden=true;$('state').textContent='';talking=false;$('ptt').classList.remove('on');cap.style.visibility='hidden';$('audio').innerHTML='';
