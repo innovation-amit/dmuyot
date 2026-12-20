@@ -4,6 +4,7 @@
 //   POST save    multipart form: character fields + optional photo
 //   POST delete  {id}
 //   POST clone   multipart form: name + sample files -> new ElevenLabs voice
+//   POST tts     {voice_id, text, stability, similarity_boost} -> mp3 sample with those voice settings
 import { characters, fail, images, isAdmin, json, listAll, slug } from "./_lib.mjs";
 
 const EL = "https://api.elevenlabs.io";
@@ -21,6 +22,7 @@ export default async (req) => {
     if (action === "save") return save(await req.formData());
     if (action === "delete") return remove(await req.json());
     if (action === "clone") return clone(await req.formData());
+    if (action === "tts") return tts(await req.json());
     return fail("unknown action");
   } catch (e) {
     console.error(e);
@@ -72,6 +74,10 @@ async function save(form) {
     heygen_avatar_id: field("heygen_avatar_id"),
     published: field("published") === "true",
     order: Number(field("order")) || 99,
+    voice_settings: {
+      stability: clamp01(form.get("voice_stability"), existing?.voice_settings?.stability ?? 0.5),
+      similarity_boost: clamp01(form.get("voice_similarity"), existing?.voice_settings?.similarity_boost ?? 0.9),
+    },
     framing: FRAMINGS.includes(field("framing")) ? field("framing") : existing?.framing || "bust",
     updated_at: new Date().toISOString(),
   };
@@ -123,4 +129,27 @@ async function clone(form) {
   const text = await r.text();
   if (!r.ok) return fail(`ElevenLabs ${r.status}: ${text}`, 502);
   return json(JSON.parse(text));
+}
+
+function clamp01(v, dflt) {
+  const n = Number(v);
+  return v === null || v === undefined || v === "" || Number.isNaN(n) ? dflt : Math.min(1, Math.max(0, n));
+}
+
+async function tts({ voice_id, text, stability, similarity_boost } = {}) {
+  const key = process.env.ELEVEN_API_KEY;
+  if (!key) return fail("ELEVEN_API_KEY missing", 500);
+  if (!voice_id || !text) return fail("צריך קול ומשפט");
+  const r = await fetch(`${EL}/v1/text-to-speech/${encodeURIComponent(voice_id)}?output_format=mp3_44100_128`, {
+    method: "POST",
+    headers: { "xi-api-key": key, "content-type": "application/json" },
+    body: JSON.stringify({
+      text: String(text).slice(0, 300),
+      model_id: "eleven_v4",
+      language_code: "he",
+      voice_settings: { stability: clamp01(stability, 0.5), similarity_boost: clamp01(similarity_boost, 0.9) },
+    }),
+  });
+  if (!r.ok) return fail(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 300)}`, 502);
+  return new Response(await r.arrayBuffer(), { headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } });
 }
