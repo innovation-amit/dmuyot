@@ -46,6 +46,7 @@ textarea{min-height:140px;resize:vertical}
 textarea.big{min-height:220px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;align-items:center}
 .photo{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.photo img:not([src]),.photo img[src=""]{visibility:hidden}
 .photo img{width:90px;height:112px;border-radius:8px;object-fit:cover;object-position:50% 30%;background:var(--soft);border:1px solid var(--line)}
 details{border:1.5px solid var(--line);border-radius:8px;padding:12px 14px;margin-top:14px}
 summary{cursor:pointer;font-weight:800}
@@ -93,63 +94,49 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 
 <form class="panel" id="form" autocomplete="off">
 <input type="hidden" id="id" name="id">
-<div class="guide" id="guide">
-<b>איך יוצרים דמות</b>
-<ol>
-<li>כותבים שם, מעלים תמונה וכמה שורות על הדמות</li>
-<li>בוחרים קול ושומעים דוגמה</li>
-<li>מוסיפים חומרים: קבצים, הקלטות או טקסט חופשי</li>
-<li>לוחצים שמירה. הגוף המלא והתנועה נוצרים לבד תוך כמה דקות</li>
-</ol>
-<p class="hint" style="margin:0">מספיק שם, תמונה, קול ושורה אחת כדי להתחיל. את השאר אפשר להוסיף אחר כך.</p>
-</div>
+<p class="hint" id="guide">מספיק שם, תמונה, קול ושורה אחת כדי להתחיל.</p>
 
 <h2 class="step"><span>1</span> מי הדמות</h2>
 <label for="name">שם</label>
 <input type="text" id="name" name="name" required placeholder="למשל: דוד בן גוריון">
 
 <label for="photo">תמונה</label>
-<p class="hint">תמונה ברורה מהחזה ומעלה, מבט ישר למצלמה, פה סגור או חיוך קל. אחרי השמירה המערכת יוצרת ממנה לבד גוף מלא ותנועה</p>
+<p class="hint">מהחזה ומעלה, מבט ישר למצלמה</p>
 <div class="photo"><img id="preview" alt=""><input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp"></div>
 <div id="photoCheck" class="notice" hidden></div>
 <div class="bar" id="photoActions" hidden style="margin-top:10px"><button type="button" class="sec" id="photoReplace">להחליף תמונה</button><button type="button" class="sec" id="photoAiOpen">לייצר תמונה עם AI</button></div>
 <div id="aiBox" class="sub-panel" hidden>
 <label for="aiDesc">איך הדמות נראית</label>
-<p class="hint">אם יש תמונה, ה-AI ישפר אותה ויישאר נאמן לפנים. אם אין, הוא ייצור דמות חדשה לפי התיאור</p>
 <textarea id="aiDesc" placeholder="למשל: איש מבוגר עם זקן לבן ארוך, גלימת פשתן בהירה ומטפחת ראש"></textarea>
 <div class="bar"><button type="button" id="aiGen">ייצור תמונה</button><span class="hint" id="aiMsg"></span></div>
 <div class="photo" id="aiResult" hidden><img id="aiImg" alt=""><button type="button" id="aiUse">להשתמש בתמונה הזו</button></div>
 </div>
 
 <label for="persona">מי הוא ואיך הוא מדבר</label>
-<p class="hint">כמה שורות חופשיות: מי הוא, במה הוא מאמין, איך הוא מדבר, מה חשוב לו. לא יודעים מאיפה להתחיל? <a href="#" id="personaTpl">הכנסת תבנית למילוי</a></p>
+<p class="hint"><a href="#" id="personaTpl">תבנית למילוי</a></p>
 <textarea id="persona" name="persona" class="big" placeholder="למשל: אני דוד בן גוריון, ראש הממשלה הראשון של ישראל. אני ישיר, נלהב ואוהב ספרים. אני מדבר בקצרה ובביטחון, ואוהב לספר על הנגב ועל הקמת המדינה."></textarea>
 
 <label for="setting">איפה הדמות עומדת (לא חובה)</label>
-<p class="hint">הרקע של הגוף המלא. למשל: במדבר בין הרים אדומים, בספרייה עם מדפי ספרים. אם ריק: רקע סטודיו בהיר</p>
-<input type="text" id="setting" name="setting">
+<input type="text" id="setting" name="setting" placeholder="למשל: במדבר, בספרייה. אם ריק: רקע בהיר">
 
 <h2 class="step"><span>2</span> קול</h2>
 <label for="voice">באיזה קול הדמות מדברת</label>
-<p class="hint">לא בטוחים? בוחרים קול מהרשימה ולוחצים "השמעת דוגמה". לקול של אדם אמיתי: "שיבוט קול חדש מהקלטה" למטה</p>
 <select id="voice" name="voice_id"></select>
 <div class="bar" style="margin-top:8px"><button type="button" class="sec" id="play">השמעת דוגמה</button></div>
 <details id="vsBox">
-<summary>הגדרות קול (כמו ב-ElevenLabs)</summary>
+<summary>הגדרות קול</summary>
 <label for="vs_stability">יציבות: <b id="vs_stability_v"></b></label>
-<p class="hint">נמוך = יותר רגש וגיוון, אבל פחות צפוי. גבוה = אחיד ויציב, אבל יותר מונוטוני</p>
+<p class="hint">נמוך = יותר רגש, גבוה = יותר אחיד</p>
 <input type="range" id="vs_stability" name="voice_stability" min="0" max="1" step="0.05" value="0.5">
 <label for="vs_similarity">דמיון לקול המקורי: <b id="vs_similarity_v"></b></label>
-<p class="hint">גבוה = נאמן יותר לקול שנבחר. גבוה מדי עלול להעתיק גם רעשים מההקלטה</p>
 <input type="range" id="vs_similarity" name="voice_similarity" min="0" max="1" step="0.05" value="0.9">
 <label for="vs_text">משפט לבדיקה</label>
 <input type="text" id="vs_text" value="שלום, נעים מאוד. על מה תרצו לדבר היום?">
 <div class="bar" style="margin-top:8px"><button type="button" class="sec" id="vsPlay">השמעה עם ההגדרות האלה</button><button type="button" class="sec" id="vsReset">חזרה לברירת מחדל</button></div>
-<p class="hint">ההגדרות נשמרות לדמות כשלוחצים שמירה, ונכנסות לשיחה הבאה</p>
 </details>
 <details>
-<summary>שיבוט קול חדש מהקלטה</summary>
-<p class="hint">2 עד 3 דקות של דיבור נקי, בלי מוזיקה ורעשי רקע. רק בהסכמת האדם. קול של אדם חי עובד רק אחרי שהוא עצמו מאמת אותו ב-ElevenLabs.</p>
+<summary>שיבוט קול מהקלטה</summary>
+<p class="hint">2 עד 3 דקות של דיבור נקי, רק בהסכמת האדם</p>
 <label for="cloneName">שם הקול</label><input type="text" id="cloneName">
 <label for="cloneFiles">קבצי קול</label><input type="file" id="cloneFiles" accept="audio/*" multiple>
 <div class="bar"><button type="button" id="clone">שיבוט</button></div>
@@ -157,21 +144,19 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 
 
 <h2 class="step"><span>3</span> מה הדמות יודעת</h2>
-<p class="hint">כמה שיותר מקורות, הדמות חכמה ומדויקת יותר. אפשר להוסיף כמה קבצים שרוצים: PDF, Word, טקסט, וגם הקלטות וסרטונים (מתומללים אוטומטית לעברית, עד 5MB לקובץ)</p>
-<p class="hint">רעיונות למקורות: ערך מוויקיפדיה (מעתיקים את הטקסט לניסוח החופשי), ראיונות, נאומים, מכתבים, פרק מספר, הקלטה של הרצאה או פודקאסט</p>
-<div id="drop" class="drop" tabindex="0">גררו לכאן קבצים, או <u>בחרו קבצים</u><input type="file" id="srcFiles" multiple hidden accept=".pdf,.docx,.txt,.md,.srt,.vtt,audio/*,video/*"></div>
+<p class="hint">כמה שיותר מקורות, הדמות חכמה יותר</p>
+<div id="drop" class="drop" tabindex="0">גררו לכאן קבצים, או <u>בחרו</u><br><small>PDF, Word, טקסט, הקלטות וסרטונים</small><input type="file" id="srcFiles" multiple hidden accept=".pdf,.docx,.txt,.md,.srt,.vtt,audio/*,video/*"></div>
 <ul id="sources" class="sources"></ul>
 <label for="knowledge_free">ניסוח חופשי</label>
-<p class="hint">עובדות, סיפורים, ציטוטים, מה שלא נמצא בקבצים</p>
 <textarea id="knowledge_free" name="knowledge_free" class="big"></textarea>
 <p class="hint" id="kSize"></p>
 
 <h2 class="step"><span>4</span> גוף מלא ותנועה</h2>
 <div id="bodyBox" class="sub-panel">
-<p id="bodyState" class="hint">נוצר אוטומטית אחרי השמירה הראשונה עם תמונה.</p>
+<p id="bodyState" class="hint">נוצר לבד אחרי השמירה.</p>
 <div class="photo" id="bodyPreview" hidden><img id="fullImg" alt=""><video id="idleVid" muted loop playsinline autoplay style="width:90px;height:135px;border-radius:8px;object-fit:cover;background:var(--soft);border:1px solid var(--line)"></video></div>
 <div class="bar" style="margin-top:10px"><button type="button" class="sec" id="bodyRun">יצירת גוף מלא מחדש</button></div>
-<p class="hint">כ-5 דקות. צריך להשאיר את הדף פתוח עד הסוף. עלות משוערת: כ-3 עד 6 דולר לדמות</p>
+<p class="hint">כ-5 דקות, להשאיר את הדף פתוח</p>
 </div>
 
 <details>
@@ -522,10 +507,10 @@ const P={
 function renderBody(c,state){
   const st=$('bodyState');
   if(state){st.textContent=state;return;}
-  if(!c||!c.imageVersion){st.textContent='נוצר אוטומטית אחרי השמירה הראשונה עם תמונה.';$('bodyPreview').hidden=true;$('bodyRun').hidden=true;return;}
+  if(!c||!c.imageVersion){st.textContent='נוצר לבד אחרי השמירה.';$('bodyPreview').hidden=true;$('bodyRun').hidden=true;return;}
   $('bodyRun').hidden=false;
   if(c.introVersion){
-    st.textContent=(!c.sceneFor||c.sceneFor===c.imageVersion)?'מוכן. הדמות עומדת בגוף מלא כשאף אחד לא מדבר, ומתקרבת לפנים כשמדברים איתה.':'התמונה הוחלפה מאז שהגוף המלא נוצר. כדאי ליצור מחדש.';
+    st.textContent=(!c.sceneFor||c.sceneFor===c.imageVersion)?'מוכן.':'התמונה הוחלפה מאז שהגוף המלא נוצר. כדאי ליצור מחדש.';
     $('fullImg').src=c.fullVersion?`/api/image?id=${encodeURIComponent(c.id)}&kind=full&v=${c.fullVersion}`:`/api/image?id=${encodeURIComponent(c.id)}&v=${c.imageVersion}`;
     $('idleVid').src=`/api/image?id=${encodeURIComponent(c.id)}&kind=intro&v=${c.introVersion}`;
     $('bodyPreview').hidden=false;
