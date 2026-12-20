@@ -621,7 +621,7 @@ async function runBody(c){
     await sceneSave(id,'intro',outVid(idle));await sceneSave(id,'pushin',outVid(pin));await sceneSave(id,'pullout',outVid(pout));
     all=await api('list');const cur=all.find(x=>x.id===id);renderList();if(sel&&sel.id===id){sel=cur;renderBody(cur);$('preview').src=`/api/image?id=${enc}&v=${cur.imageVersion}`;}
     msg('הגוף המלא מוכן','ok');
-  }catch(e){renderBody(null,'יצירת הגוף המלא נכשלה: '+e.message+'. אפשר לנסות שוב.');}
+  }catch(e){renderBody(null,/credit|balance/i.test(e.message)?'נגמר הקרדיט בחשבון Higgsfield API. צריך להטעין ב-open.higgsfield.ai ואז ללחוץ "יצירת גוף מלא מחדש".':'יצירת הגוף המלא נכשלה: '+e.message+'. אפשר לנסות שוב.');}
   bodyBusy=false;$('bodyRun').disabled=false;
 }
 $('bodyRun').addEventListener('click',()=>{
