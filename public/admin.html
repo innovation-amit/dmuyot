@@ -123,6 +123,7 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <label for="voice">באיזה קול הדמות מדברת</label>
 <select id="voice" name="voice_id"></select>
 <div class="bar" style="margin-top:8px"><button type="button" class="sec" id="play">השמעת דוגמה</button></div>
+<div id="verifyBox" class="notice" hidden><b>הקול עוד לא אומת.</b> בעל הקול צריך לקרוא בקול משפט קצר (בערך 15 שניות), רק הוא יכול.<div class="bar" style="margin-top:8px"><a id="verifyLink" class="sec-link" target="_blank" rel="noopener">פתיחת האימות</a><button type="button" class="sec" id="verifyRecheck">אימתתי, לבדוק שוב</button></div></div>
 <details id="vsBox">
 <summary>הגדרות קול</summary>
 <label for="vs_stability">יציבות: <b id="vs_stability_v"></b></label>
@@ -220,12 +221,20 @@ if(pw) enter();
 async function loadVoices(keep){
   try{voices=await api('voices');}catch(e){voices=[];msg('לא הצלחתי לטעון קולות: '+e.message,'err');}
   const own=voices.filter(v=>v.category!=='premade'),pre=voices.filter(v=>v.category==='premade');
-  const opt=v=>`<option value="${esc(v.voice_id)}">${esc(v.name)}${v.gender?' · '+esc(v.gender):''}${v.age?' · '+esc(v.age):''}</option>`;
+  const opt=v=>`<option value="${esc(v.voice_id)}">${esc(v.name)}${v.needs_verification?' (מחכה לאימות)':''}${v.gender?' · '+esc(v.gender):''}${v.age?' · '+esc(v.age):''}</option>`;
   $('voice').innerHTML='<option value="">בחירת קול</option>'+
     (own.length?`<optgroup label="הקולות שלנו">${own.map(opt).join('')}</optgroup>`:'')+
     `<optgroup label="קולות מוכנים">${pre.map(opt).join('')}</optgroup>`;
   $('voice').value=keep||(sel&&sel.voice_id)||'';
+  showVerify();
 }
+function showVerify(){
+  const v=voices.find(x=>x.voice_id===$('voice').value);
+  $('verifyBox').hidden=!(v&&v.needs_verification);
+  if(v) $('verifyLink').href=`https://elevenlabs.io/app/create-voice/instant/${encodeURIComponent(v.voice_id)}/verify`;
+}
+$('voice').addEventListener('change',showVerify);
+$('verifyRecheck').addEventListener('click',async()=>{const keep=$('voice').value;await loadVoices(keep);msg($('verifyBox').hidden?'הקול מאומת ומוכן':'הקול עוד לא אומת',$('verifyBox').hidden?'ok':'err');});
 
 function renderList(){
   $('list').innerHTML=all.map(c=>`<div class="item${sel&&sel.id===c.id?' sel':''}" data-id="${esc(c.id)}">`+
@@ -251,7 +260,7 @@ function edit(c){
   $('keyterms').value=c?(c.keyterms||[]).join(', '):'';
   $('heygen_avatar_id').value=c?c.heygen_avatar_id||'':'';
   $('published').checked=c?Boolean(c.published):false;
-  $('voice').value=c?c.voice_id||'':'';
+  $('voice').value=c?c.voice_id||'':'';showVerify();
   const vs=(c&&c.voice_settings)||{};
   $('vs_stability').value=vs.stability??0.5;$('vs_similarity').value=vs.similarity_boost??0.9;showVs();
   $('photo').value='';
@@ -322,7 +331,7 @@ $('clone').addEventListener('click',async()=>{
   try{
     const r=await api('clone',{method:'POST',body:fd});
     await loadVoices(r.voice_id);
-    msg(r.requires_verification?'הקול נוצר. הוא יעבוד אחרי שהאדם יאמת אותו ב-ElevenLabs':'הקול נוצר ונבחר','ok');
+    msg(r.requires_verification?'הקול נוצר. עכשיו בעל הקול צריך לאמת אותו (למטה)':'הקול נוצר ונבחר','ok');
   }catch(e){msg(e.message,'err');}
   $('clone').disabled=false;
 });
@@ -549,7 +558,7 @@ $('aiUse').addEventListener('click',async()=>{
 // ---------- Full body pipeline (same instructions we tuned by hand) ----------
 const P={
   full:(setting)=>`Full-body photograph of the exact same person as in the reference image, standing naturally and facing the camera, looking directly into the camera with a calm, warm, slight closed-mouth smile. Arms relaxed at the sides, feet flat on the ground, the whole body visible from the top of the head to the shoes with a little space above the head. Keep the same face, age, hair, beard, glasses, skin and identity exactly as in the reference; keep the same clothing style, extended naturally to the full outfit. ${setting?`Setting: ${setting}, softly out of focus behind the person.`:'Plain soft light-gray studio background.'} Soft even natural light, photorealistic, sharp focus, high detail, vertical 2:3, no text, no watermark.`,
-  idle:'The person stands in place, calm and alive: natural breathing, a small shift of weight, hands relax, the person glances slightly to the side and back, blinks, then looks back at the camera with a warm friendly smile and a small nod. Clothes move softly. The person does not walk and does not speak. Static locked camera, full body always in frame, realistic, natural light.',
+  idle:'Tripod shot with a completely still camera: no zoom, no push-in, no pan, no tilt, no camera movement at all; the framing stays exactly identical from the first frame to the last. The person stands in place, calm and alive: natural breathing, a small shift of weight, hands relax, the person glances slightly to the side and back, blinks, then looks back at the camera with a warm friendly smile and a small nod. Clothes move softly. The person does not walk and does not speak. Full body always in frame, realistic, natural light.',
   pushin:'One continuous shot. The camera smoothly and steadily dollies in from the full body to a chest-up framing of the same person, ending exactly on the final frame. The person stands still and calm, breathing naturally, looking at the camera with a gentle warm expression, mouth closed. Same person, same clothes, same light and background throughout. No cuts, no other movement.',
   pullout:'One continuous shot. The camera smoothly and steadily dollies out from a chest-up framing to the full body of the same person, ending exactly on the final frame. The person stands still and calm, breathing naturally, looking at the camera, mouth closed. Same person, same clothes, same light and background throughout. No cuts, no other movement.'
 };
