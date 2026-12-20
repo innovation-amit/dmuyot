@@ -66,6 +66,9 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 .sources li button{min-height:30px;padding:0 10px;font-size:14px;background:#fff;color:var(--red);box-shadow:inset 0 0 0 1.5px var(--red)}
 .sources li.busy{opacity:.7}
 .sec-link{color:var(--navy);font-weight:800}
+.guide{border:1.5px solid var(--line);border-radius:8px;padding:12px 16px;background:var(--soft);margin-bottom:8px}
+.guide ol{margin:6px 0 8px;padding-inline-start:22px}
+.guide li{margin:2px 0}
 #msg.err{color:var(--red)}#msg.ok{color:#2f7259}
 </style>
 </head>
@@ -90,6 +93,16 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 
 <form class="panel" id="form" autocomplete="off">
 <input type="hidden" id="id" name="id">
+<div class="guide" id="guide">
+<b>איך יוצרים דמות</b>
+<ol>
+<li>כותבים שם, מעלים תמונה וכמה שורות על הדמות</li>
+<li>בוחרים קול ושומעים דוגמה</li>
+<li>מוסיפים חומרים: קבצים, הקלטות או טקסט חופשי</li>
+<li>לוחצים שמירה. הגוף המלא והתנועה נוצרים לבד תוך כמה דקות</li>
+</ol>
+<p class="hint" style="margin:0">מספיק שם, תמונה, קול ושורה אחת כדי להתחיל. את השאר אפשר להוסיף אחר כך.</p>
+</div>
 
 <h2 class="step"><span>1</span> מי הדמות</h2>
 <label for="name">שם</label>
@@ -109,8 +122,8 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 </div>
 
 <label for="persona">מי הוא ואיך הוא מדבר</label>
-<p class="hint">כמה שורות חופשיות: מי הוא, במה הוא מאמין, איך הוא מדבר, מה חשוב לו</p>
-<textarea id="persona" name="persona" class="big"></textarea>
+<p class="hint">כמה שורות חופשיות: מי הוא, במה הוא מאמין, איך הוא מדבר, מה חשוב לו. לא יודעים מאיפה להתחיל? <a href="#" id="personaTpl">הכנסת תבנית למילוי</a></p>
+<textarea id="persona" name="persona" class="big" placeholder="למשל: אני דוד בן גוריון, ראש הממשלה הראשון של ישראל. אני ישיר, נלהב ואוהב ספרים. אני מדבר בקצרה ובביטחון, ואוהב לספר על הנגב ועל הקמת המדינה."></textarea>
 
 <label for="setting">איפה הדמות עומדת (לא חובה)</label>
 <p class="hint">הרקע של הגוף המלא. למשל: במדבר בין הרים אדומים, בספרייה עם מדפי ספרים. אם ריק: רקע סטודיו בהיר</p>
@@ -118,6 +131,7 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 
 <h2 class="step"><span>2</span> קול</h2>
 <label for="voice">באיזה קול הדמות מדברת</label>
+<p class="hint">לא בטוחים? בוחרים קול מהרשימה ולוחצים "השמעת דוגמה". לקול של אדם אמיתי: "שיבוט קול חדש מהקלטה" למטה</p>
 <select id="voice" name="voice_id"></select>
 <div class="bar" style="margin-top:8px"><button type="button" class="sec" id="play">השמעת דוגמה</button></div>
 <details id="vsBox">
@@ -144,6 +158,7 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 
 <h2 class="step"><span>3</span> מה הדמות יודעת</h2>
 <p class="hint">כמה שיותר מקורות, הדמות חכמה ומדויקת יותר. אפשר להוסיף כמה קבצים שרוצים: PDF, Word, טקסט, וגם הקלטות וסרטונים (מתומללים אוטומטית לעברית, עד 5MB לקובץ)</p>
+<p class="hint">רעיונות למקורות: ערך מוויקיפדיה (מעתיקים את הטקסט לניסוח החופשי), ראיונות, נאומים, מכתבים, פרק מספר, הקלטה של הרצאה או פודקאסט</p>
 <div id="drop" class="drop" tabindex="0">גררו לכאן קבצים, או <u>בחרו קבצים</u><input type="file" id="srcFiles" multiple hidden accept=".pdf,.docx,.txt,.md,.srt,.vtt,audio/*,video/*"></div>
 <ul id="sources" class="sources"></ul>
 <label for="knowledge_free">ניסוח חופשי</label>
@@ -245,6 +260,7 @@ function edit(c){
   photoState={ok:true,file:false};$('photoCheck').hidden=true;$('photoActions').hidden=true;$('aiBox').hidden=true;$('aiResult').hidden=true;
   renderBody(c);
   $('tryIt').hidden=!(c&&c.published);
+  $('guide').hidden=Boolean(c);
   $('slug').value='';$('slugWrap').hidden=Boolean(c);
   $('order').value=c?c.order||10:10;
   $('keyterms').value=c?(c.keyterms||[]).join(', '):'';
@@ -307,6 +323,9 @@ $('clone').addEventListener('click',async()=>{
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();
   if(sources.some(x=>x.busy)){msg('מחכים שכל הקבצים יסיימו להיקרא','err');return;}
+  if(!$('name').value.trim()){msg('חסר שם לדמות (שלב 1)','err');$('name').focus();return;}
+  if(!$('voice').value){msg('צריך לבחור קול (שלב 2)','err');$('voice').focus();return;}
+  if(!sel&&!$('photo').files.length&&!confirm('אין תמונה. בלי תמונה לא יהיו פנים ולא גוף מלא. לשמור בכל זאת?'))return;
   const newPhoto=$('photo').files.length>0;
   const fd=new FormData($('form'));
   fd.set('published',$('published').checked?'true':'false');
@@ -437,6 +456,8 @@ async function checkPhoto(f){
   if(probs.length){box.className='notice';box.innerHTML='<b>כדאי להחליף את התמונה:</b><br>'+probs.map(esc).join('<br>');$('photoActions').hidden=false;}
   else{box.className='notice good';box.textContent='התמונה טובה. אפשר לשמור.';}
 }
+$('personaTpl').addEventListener('click',e=>{e.preventDefault();if($('persona').value.trim()&&!confirm('להחליף את מה שכתוב בתבנית?'))return;
+  $('persona').value='מי אני: \nבמה אני מאמין: \nאיך אני מדבר (קצר או ארוך, רציני או מצחיק): \nסיפורים שאני אוהב לספר: \nמה אני לא יודע או לא מדבר עליו: ';$('persona').focus();});
 $('photoReplace').addEventListener('click',()=>$('photo').click());
 $('photoAiOpen').addEventListener('click',()=>{$('aiBox').hidden=false;if(!$('aiDesc').value)$('aiDesc').value=$('persona').value.split('\n')[0].slice(0,200);});
 
