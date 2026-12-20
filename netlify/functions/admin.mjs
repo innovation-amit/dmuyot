@@ -67,6 +67,7 @@ async function save(form) {
     knowledge: field("knowledge"),
     voice_id: field("voice_id"),
     keyterms: field("keyterms").split(",").map((s) => s.trim()).filter(Boolean),
+    heygen_avatar_id: field("heygen_avatar_id"),
     published: field("published") === "true",
     order: Number(field("order")) || 99,
     updated_at: new Date().toISOString(),
