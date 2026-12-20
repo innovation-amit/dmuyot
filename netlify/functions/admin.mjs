@@ -1,0 +1,109 @@
+// /api/admin?action=... : everything the admin page does. Every call needs the x-admin-password header.
+//   GET  list    all characters, full configs
+//   GET  voices  the voices in the ElevenLabs account
+//   POST save    multipart form: character fields + optional photo
+//   POST delete  {id}
+//   POST clone   multipart form: name + sample files -> new ElevenLabs voice
+import { characters, fail, images, isAdmin, json, listAll, slug } from "./_lib.mjs";
+
+const EL = "https://api.elevenlabs.io";
+const MAX_PHOTO = 4 * 1024 * 1024;
+
+export default async (req) => {
+  if (!isAdmin(req)) return fail("wrong password", 401);
+  const action = new URL(req.url).searchParams.get("action");
+  try {
+    if (action === "list") return json(await listAll());
+    if (action === "voices") return voices();
+    if (req.method !== "POST") return fail("POST only", 405);
+    if (action === "save") return save(await req.formData());
+    if (action === "delete") return remove(await req.json());
+    if (action === "clone") return clone(await req.formData());
+    return fail("unknown action");
+  } catch (e) {
+    console.error(e);
+    return fail(String(e.message || e), 500);
+  }
+};
+
+async function voices() {
+  const key = process.env.ELEVEN_API_KEY;
+  if (!key) return fail("ELEVEN_API_KEY missing", 500);
+  const r = await fetch(`${EL}/v1/voices`, { headers: { "xi-api-key": key } });
+  if (!r.ok) return fail(`ElevenLabs ${r.status}: ${await r.text()}`, 502);
+  const { voices = [] } = await r.json();
+  return json(
+    voices.map((v) => ({
+      voice_id: v.voice_id,
+      name: v.name,
+      category: v.category,
+      gender: v.labels?.gender || "",
+      age: v.labels?.age || "",
+      preview_url: v.preview_url || "",
+    })),
+  );
+}
+
+async function save(form) {
+  const field = (k) => String(form.get(k) ?? "").trim();
+  const name = field("name");
+  if (!name) return fail("חסר שם לדמות");
+  const store = characters();
+
+  let id = field("id");
+  const existing = id ? await store.get(id, { type: "json" }) : null;
+  if (!existing) {
+    id = slug(field("slug")) || slug(name) || `c-${Date.now().toString(36)}`;
+    if (await store.get(id)) id = `${id}-${Date.now().toString(36).slice(-4)}`;
+  }
+
+  const c = {
+    ...(existing || { created_at: new Date().toISOString() }),
+    id,
+    name,
+    role: field("role"),
+    greeting: field("greeting") || `שלום, אני ${name}. על מה בא לך לדבר?`,
+    persona: field("persona"),
+    knowledge: field("knowledge"),
+    voice_id: field("voice_id"),
+    keyterms: field("keyterms").split(",").map((s) => s.trim()).filter(Boolean),
+    published: field("published") === "true",
+    order: Number(field("order")) || 99,
+    updated_at: new Date().toISOString(),
+  };
+  if (!c.voice_id) return fail("צריך לבחור קול");
+
+  const photo = form.get("photo");
+  if (photo && typeof photo === "object" && photo.size > 0) {
+    if (photo.size > MAX_PHOTO) return fail("התמונה גדולה מ-4MB");
+    await images().set(id, await photo.arrayBuffer(), { metadata: { contentType: photo.type || "image/jpeg" } });
+    c.imageVersion = (existing?.imageVersion || 0) + 1;
+  }
+
+  await store.setJSON(id, c);
+  return json(c);
+}
+
+async function remove({ id } = {}) {
+  if (!id) return fail("missing id");
+  await characters().delete(id);
+  await images().delete(id);
+  return json({ ok: true });
+}
+
+async function clone(form) {
+  const key = process.env.ELEVEN_API_KEY;
+  if (!key) return fail("ELEVEN_API_KEY missing", 500);
+  const name = String(form.get("name") || "").trim();
+  const files = form.getAll("files").filter((f) => typeof f === "object" && f.size > 0);
+  if (!name || !files.length) return fail("צריך שם ולפחות קובץ קול אחד");
+
+  const body = new FormData();
+  body.append("name", name);
+  body.append("remove_background_noise", "true");
+  for (const f of files) body.append("files", f, f.name);
+  const r = await fetch(`${EL}/v1/voices/add`, { method: "POST", headers: { "xi-api-key": key }, body });
+  const text = await r.text();
+  if (!r.ok) return fail(`ElevenLabs ${r.status}: ${text}`, 502);
+  return json(JSON.parse(text));
+}
