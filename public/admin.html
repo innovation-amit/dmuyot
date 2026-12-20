@@ -108,6 +108,7 @@ summary{cursor:pointer;font-weight:800}
 <label for="role">שורה מתחת לשם</label><input type="text" id="role" name="role" placeholder="למשל: מנכ&quot;ל רשת אמית">
 <label for="greeting">משפט פתיחה</label><p class="hint">אם ריק: "שלום, אני [השם]. על מה בא לך לדבר?"</p><input type="text" id="greeting" name="greeting">
 <label for="keyterms">מילים שחשוב שהמערכת תזהה</label><p class="hint">שמות ומונחים, מופרדים בפסיקים</p><input type="text" id="keyterms" name="keyterms">
+<label for="heygen_avatar_id">מזהה אווטאר של HeyGen</label><p class="hint">לדמויות שצולמו בווידאו. אם ממלאים, הפנים יגיעו מ-HeyGen במקום מהתמונה</p><input type="text" id="heygen_avatar_id" name="heygen_avatar_id" dir="ltr">
 <div id="slugWrap"><label for="slug">מזהה באנגלית</label><p class="hint">אם ריק נוצר לבד</p><input type="text" id="slug" name="slug" dir="ltr"></div>
 <label for="order">מיקום בגלריה</label><input type="number" id="order" name="order" min="1" max="99" value="10">
 </details>
@@ -179,6 +180,7 @@ function edit(c){
   $('slug').value='';$('slugWrap').hidden=Boolean(c);
   $('order').value=c?c.order||10:10;
   $('keyterms').value=c?(c.keyterms||[]).join(', '):'';
+  $('heygen_avatar_id').value=c?c.heygen_avatar_id||'':'';
   $('published').checked=c?Boolean(c.published):false;
   $('voice').value=c?c.voice_id||'':'';
   $('photo').value='';
