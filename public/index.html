@@ -45,6 +45,15 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 .bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .ptt{display:block;margin:0 auto;width:min(100%,420px);min-height:64px;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none}
 .ptt.on{background:#2f7259}
+.ai{position:absolute;top:10px;inset-inline-start:10px;z-index:2;background:rgba(255,255,255,.92);color:var(--navy);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-size:13px}
+.state{text-align:center;font-weight:800;min-height:1.6em;color:var(--mute)}
+.state.listen{color:#2f7259}.state.think{color:var(--navy)}.state.speak{color:var(--navy)}
+.state.think::after{content:'';display:inline-block;width:1.2em;text-align:start;animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.sugg p{width:100%;margin:0;text-align:center;color:var(--mute);font-size:14px}
+.sugg button{min-height:38px;padding:0 14px;font-size:15px;background:#fff;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--line);font-weight:400}
+.sugg button:hover{box-shadow:inset 0 0 0 1.5px var(--navy);background:var(--soft)}
 #status{text-align:center;color:var(--mute);min-height:1.5em}
 .note{color:var(--mute);font-size:14px;text-align:center;margin-top:10px}
 .note a{color:var(--navy)}
@@ -61,12 +70,15 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 
 <section id="talk" hidden>
 <div class="stage" id="stage">
+<div class="ai">דמות דיגיטלית שנוצרה בבינה מלאכותית</div>
 <div class="idle" id="idle"><img id="face" alt="" hidden><button id="start">התחלת שיחה</button><p>החיבור לוקח בערך 10 שניות</p></div>
 <video id="vid" autoplay playsinline></video>
 <div class="voice" id="voice">הפנים לא זמינות כרגע.<br>השיחה ממשיכה בקול.</div>
 </div>
 <div class="cap" id="cap"></div>
+<div class="state" id="state"></div>
 <button class="ptt" id="ptt" hidden>לחצו והחזיקו כדי לדבר</button>
+<div class="sugg" id="sugg" hidden></div>
 <div id="status"></div>
 <div class="bar">
 <button class="sec" id="mic" hidden>השתקת מיקרופון</button>
@@ -87,6 +99,24 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const LK=window.LivekitClient;
 const $=id=>document.getElementById(id);
 const st=$('status'),vid=$('vid'),cap=$('cap');
+const QUESTIONS={
+  'amnon':['איך הגעת לרשת אמית?','מה הכי חשוב בחינוך לדעתך?','איזו עצה היית נותן לתלמידים?'],
+  'ben-gurion':['איך הרגשת ביום הכרזת המדינה?','למה עברת לגור בשדה בוקר?','מה החלום שלך לנגב?'],
+  'moshe':['מה הרגשת מול הסנה הבוער?','איך זה היה לעמוד מול פרעה?','מה היה הכי קשה במדבר?']
+};
+const GENERIC=['ספר לי קצת על עצמך','מה הרגע הכי חשוב בחיים שלך?','איזו עצה היית נותן לנו?'];
+const STATES={listening:['','מוכן לשאלה'],thinking:['think','חושב'],speaking:['speak','מדבר...']};
+function setState(k){const e=$('state');if(talking){e.className='state listen';e.textContent='מקשיב... שחררו כשסיימתם';return;}const v=STATES[k];e.className='state '+(v?v[0]:'');e.textContent=v?v[1]:'';}
+function watchAgent(){ for(const p of room.remoteParticipants.values()){ const a=p.attributes&&p.attributes['lk.agent.state']; if(a) setState(a); } }
+function renderSugg(){
+  const q=QUESTIONS[current.id]||GENERIC;
+  $('sugg').innerHTML='<p>לא יודעים מה לשאול? נסו:</p>'+q.map(t=>`<button type="button">${esc(t)}</button>`).join('');
+}
+async function ask(text){
+  if(!room||talking) return;
+  try{ await room.localParticipant.sendText(text,{topic:'lk.chat'}); setState('thinking'); }
+  catch(e){ console.warn('ask',e); st.textContent='לא הצלחתי לשלוח את השאלה, נסו לשאול בקול.'; }
+}
 let room=null,micOn=true,capTimer,faceTimer,current=null,talking=false;
 
 async function loadCharacters(){
@@ -134,13 +164,14 @@ async function rpc(method){
 async function pttDown(e){
   if(e) e.preventDefault();
   if(!room||talking) return; talking=true;
-  $('ptt').classList.add('on');$('ptt').textContent='מקשיב... שחררו כשסיימתם';
+  $('ptt').classList.add('on');$('ptt').textContent='מקשיב... שחררו כשסיימתם';setState();
   if(!(await rpc('start_turn'))){ talking=false;$('ptt').classList.remove('on');$('ptt').textContent='לחצו והחזיקו כדי לדבר';st.textContent='הדמות עוד מתחברת, נסו שוב בעוד רגע.'; }
 }
 async function pttUp(e){
   if(e) e.preventDefault();
   if(!talking) return; talking=false;
   $('ptt').classList.remove('on');$('ptt').textContent='לחצו והחזיקו כדי לדבר';
+  setState('thinking');
   await rpc('end_turn');
 }
 function showCaption(t){
@@ -165,6 +196,7 @@ async function start(){
       }
     });
     room.on(LK.RoomEvent.Disconnected,reset);
+    room.on(LK.RoomEvent.ParticipantAttributesChanged,(ch,p)=>{ if(p&&ch&&ch['lk.agent.state']) setState(ch['lk.agent.state']); });
     room.registerTextStreamHandler('lk.transcription',async(reader,info)=>{
       if(info.identity===room.localParticipant.identity) return;
       let txt='';
@@ -175,6 +207,7 @@ async function start(){
     await room.localParticipant.setMicrophoneEnabled(true);
     st.textContent='ממתין ל'+current.name+'...';
     $('mic').hidden=false;$('end').hidden=false;$('ptt').hidden=false;
+    renderSugg();$('sugg').hidden=false;watchAgent();
   }catch(e){
     console.error(e);st.textContent='החיבור נכשל. נסו שוב בעוד רגע.';$('start').disabled=false;
   }
@@ -183,11 +216,12 @@ async function start(){
 function reset(){
   clearTimeout(faceTimer);
   vid.style.display='none';$('voice').style.display='none';$('idle').style.display='';$('start').disabled=false;
-  $('mic').hidden=true;$('end').hidden=true;$('ptt').hidden=true;talking=false;$('ptt').classList.remove('on');cap.style.visibility='hidden';$('audio').innerHTML='';
+  $('mic').hidden=true;$('end').hidden=true;$('ptt').hidden=true;$('sugg').hidden=true;$('state').textContent='';talking=false;$('ptt').classList.remove('on');cap.style.visibility='hidden';$('audio').innerHTML='';
   st.textContent='השיחה הסתיימה.';room=null;micOn=true;$('mic').textContent='השתקת מיקרופון';
 }
 
 $('start').addEventListener('click',start);
+$('sugg').addEventListener('click',e=>{const b=e.target.closest('button');if(b) ask(b.textContent);});
 const P=$('ptt');
 P.addEventListener('pointerdown',pttDown);P.addEventListener('pointerup',pttUp);P.addEventListener('pointercancel',pttUp);P.addEventListener('pointerleave',pttUp);
 P.addEventListener('contextmenu',e=>e.preventDefault());
