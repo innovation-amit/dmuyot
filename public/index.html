@@ -4,53 +4,56 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>שיחה עם דמויות</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--navy:#14365e;--navy2:#0f2a4a;--lime:#d2de3b;--cyan:#2dade0;--teal:#20c19e;--slate:#434f58;--mute:#5e6a74;--bg:#f4f7fb;--card:#fff;--line:#e3e9f0;--red:#d6455a}
+@font-face{font-family:A;src:url(/fonts/as400.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:A;src:url(/fonts/as800.ttf);font-weight:800;font-display:swap}
+:root{--navy:#14365e;--mute:#4c5f78;--line:#d5dde8;--soft:#f3f6fa;--red:#b3364a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--slate);font:17px/1.55 Assistant,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center}
+body{margin:0;background:#fff;color:var(--navy);font:17px/1.55 A,Arial,sans-serif}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-header{width:100%;background:var(--navy);color:#fff;display:flex;justify-content:center;border-bottom:6px solid var(--lime)}
-.hin{width:100%;max-width:1040px;padding:28px 20px 26px}
-.kick{margin:0 0 4px;color:var(--lime);font-weight:700;font-size:15px;letter-spacing:.02em}
-h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:800;color:#fff}
-.sub{margin:8px 0 0;color:#c9d6e6;font-size:18px}
-main{width:100%;max-width:1040px;padding:28px 20px 36px;display:grid;gap:20px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px}
-.card{background:var(--card);border-radius:22px;overflow:hidden;display:grid;text-align:center;box-shadow:0 2px 0 var(--line),0 10px 28px rgba(20,54,94,.08);transition:transform .2s,box-shadow .2s}
-.card:hover{transform:translateY(-3px);box-shadow:0 2px 0 var(--line),0 16px 34px rgba(20,54,94,.14)}
-.card .ini{width:100%;aspect-ratio:4/4.3;display:grid;place-items:center;font-size:64px;font-weight:800;color:#fff;background:linear-gradient(160deg,var(--cyan),var(--navy));object-fit:cover;object-position:top}
-.card .tx{padding:16px 18px 20px;display:grid;gap:6px;justify-items:center}
-.card h2{margin:0;font-size:22px;color:var(--navy);font-weight:800}
-.card p{margin:0;color:var(--mute);font-size:15px;min-height:1.5em}
-.card button{margin-top:8px}
-.stage{position:relative;aspect-ratio:756/1220;height:min(66vh,150vw);width:auto;max-width:100%;margin-inline:auto;background:var(--navy);border-radius:24px;overflow:hidden;display:grid;place-items:center;box-shadow:0 14px 36px rgba(20,54,94,.18)}
-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--navy);display:none}
-.idle{text-align:center;padding:24px;color:#fff}
-.idle img{width:150px;height:150px;border-radius:50%;object-fit:cover;object-position:top;border:5px solid var(--lime);display:block;margin:0 auto 18px}
-.idle p{color:#c9d6e6;margin:12px 0 0}
-.voice{font-size:20px;font-weight:700;text-align:center;padding:24px;display:none;color:#fff}
-.cap{width:min(100%,560px);margin:0 auto;background:#fff;border-radius:14px;padding:12px 16px;font-size:19px;color:var(--navy);min-height:3.2em;visibility:hidden;box-shadow:0 4px 16px rgba(20,54,94,.08);border-inline-start:5px solid var(--lime)}
-.bar{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
-button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 28px;min-height:48px;cursor:pointer;color:var(--navy);background:var(--lime);transition:filter .15s}
-button:hover{filter:brightness(.95)}
-button:disabled{cursor:default;background:#dfe5ec;color:var(--mute)}
-button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 0 6px}
+.topbar a.crumb{color:var(--navy);text-decoration:none;font-size:15px}
+.topbar img{height:44px;width:auto;display:block}
+h1{margin:22px 0 0;font-size:clamp(30px,5vw,44px);line-height:1.1;font-weight:800;color:var(--navy)}
+.sub{margin:8px 0 0;color:var(--mute)}
+hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+button{font:inherit;font-weight:800;border:0;border-radius:8px;padding:0 22px;min-height:44px;cursor:pointer;color:#fff;background:var(--navy)}
+button:hover{background:#0f2a4a}
+button:disabled{cursor:default;background:#c9d3df;color:#fff}
+button:focus-visible{outline:3px solid #7fa6d6;outline-offset:2px}
 button.sec{background:#fff;color:var(--navy);box-shadow:inset 0 0 0 2px var(--navy)}
-button.end{background:var(--red);color:#fff}
+button.sec:hover{background:var(--soft)}
+button.end,button.del{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
 [hidden]{display:none!important}
+.wrap{width:100%;max-width:960px;margin:0 auto;padding:0 20px 40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
+.card{border:1.5px solid var(--line);border-radius:8px;overflow:hidden;display:grid;text-align:center;background:#fff;transition:border-color .15s}
+.card:hover{border-color:var(--navy)}
+.card .ini{width:100%;aspect-ratio:1/1;display:grid;place-items:center;font-size:56px;font-weight:800;color:var(--navy);background:var(--soft);object-fit:cover;object-position:top}
+.card .tx{padding:14px 16px 18px;display:grid;gap:4px;justify-items:center}
+.card h2{margin:0;font-size:21px;font-weight:800}
+.card p{margin:0;color:var(--mute);font-size:15px;min-height:1.5em}
+.card button{margin-top:10px;width:100%}
+#talk{display:grid;gap:16px}
+.stage{position:relative;aspect-ratio:756/1220;height:min(64vh,150vw);width:auto;max-width:100%;margin-inline:auto;background:var(--soft);border:1.5px solid var(--line);border-radius:8px;overflow:hidden;display:grid;place-items:center}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--soft);display:none}
+.idle{text-align:center;padding:24px}
+.idle img{width:140px;height:140px;border-radius:50%;object-fit:cover;object-position:top;display:block;margin:0 auto 18px}
+.idle p{color:var(--mute);margin:12px 0 0;font-size:15px}
+.voice{font-size:19px;font-weight:800;text-align:center;padding:24px;display:none}
+.cap{width:min(100%,560px);margin:0 auto;border:2px solid var(--navy);border-radius:8px;padding:10px 14px;font-size:19px;min-height:3.2em;visibility:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 #status{text-align:center;color:var(--mute);min-height:1.5em}
-.note{color:var(--mute);font-size:14px;text-align:center}
+.note{color:var(--mute);font-size:14px;text-align:center;margin-top:10px}
 .note a{color:var(--navy)}
 </style>
 </head>
 <body>
-<header><div class="hin">
-<p class="kick">רשת אמית</p>
-<h1 id="title">שיחה עם דמויות</h1>
+<div class="wrap">
+<div class="topbar"><a class="crumb" href="/">שיחה עם דמויות</a><img src="/amit.png" alt="אמית"></div>
+<h1 id="title">עם מי תרצו לדבר?</h1>
 <p class="sub" id="sub">בוחרים דמות, מאשרים מיקרופון ומדברים איתה בעברית.</p>
-</div></header>
+<hr>
 <main>
 <section class="grid" id="pick"></section>
 
@@ -71,6 +74,7 @@ button.end{background:var(--red);color:#fff}
 
 <p class="note"><a href="/admin.html">ניהול דמויות</a> · גרסת הדגמה פנימית. הקול והתשובות נוצרים על ידי בינה מלאכותית.</p>
 </main>
+</div>
 <div id="audio" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.26.3/dist/livekit-client.umd.js"></script>
 <script>
@@ -102,7 +106,7 @@ $('pick').addEventListener('click',e=>{
 $('back').addEventListener('click',()=>{
   if(room) room.disconnect();
   $('talk').hidden=true; $('pick').hidden=false;
-  $('title').textContent='שיחה עם דמויות'; $('sub').textContent='בוחרים דמות, מאשרים מיקרופון ומדברים איתה בעברית.';
+  $('title').textContent='עם מי תרצו לדבר?'; $('sub').textContent='בוחרים דמות, מאשרים מיקרופון ומדברים איתה בעברית.';
 });
 
 async function getToken(){
