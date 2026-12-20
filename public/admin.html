@@ -118,6 +118,8 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 
 <label for="setting">איפה הדמות עומדת (לא חובה)</label>
 <input type="text" id="setting" name="setting" placeholder="למשל: במדבר, בספרייה. אם ריק: רקע בהיר">
+<label for="appearance">פרט במראה שחייב להישמר (לא חובה)</label>
+<input type="text" id="appearance" name="appearance" placeholder="למשל: כיפה סרוגה בצבע בז׳, משקפיים עגולים">
 
 <h2 class="step"><span>2</span> קול</h2>
 <label for="voice">באיזה קול הדמות מדברת</label>
@@ -248,7 +250,7 @@ function blank(){edit(null);}
 function edit(c){
   sel=c;renderList();msg('');
   $('id').value=c?c.id:'';
-  for(const k of ['name','role','greeting','persona','setting']) $(k).value=c?c[k]||'':'';
+  for(const k of ['name','role','greeting','persona','setting','appearance']) $(k).value=c?c[k]||'':'';
   $('knowledge_free').value=c?(c.knowledge_free??c.knowledge??''):'';
   sources=c&&Array.isArray(c.sources)?c.sources.map(x=>({name:x.name,text:x.text})):[];renderSources();
   photoState={ok:true,file:false};$('photoCheck').hidden=true;$('photoActions').hidden=true;$('aiBox').hidden=true;$('aiResult').hidden=true;
@@ -557,7 +559,7 @@ $('aiUse').addEventListener('click',async()=>{
 
 // ---------- Full body pipeline (same instructions we tuned by hand) ----------
 const P={
-  full:(setting)=>`Full-body photograph of the exact same person as in the reference image, standing naturally and facing the camera, looking directly into the camera with a calm, warm, slight closed-mouth smile. Arms relaxed at the sides, feet flat on the ground, the whole body visible from the top of the head to the shoes with a little space above the head. Keep the same face, age, hair, beard, glasses, skin and identity exactly as in the reference. Keep any head covering exactly as in the reference (kippah, hat, headscarf), same color, size and position, clearly visible on the head; do not remove or add any head covering; keep the same clothing style, extended naturally to the full outfit. ${setting?`Setting: ${setting}, softly out of focus behind the person.`:'Plain soft light-gray studio background.'} Soft even natural light, photorealistic, sharp focus, high detail, vertical 2:3, no text, no watermark.`,
+  full:(setting,appearance)=>`${appearance?`Important detail that must be clearly visible: ${appearance}. `:''}Full-body photograph of the exact same person as in the reference image, standing naturally and facing the camera, looking directly into the camera with a calm, warm, slight closed-mouth smile. Arms relaxed at the sides, feet flat on the ground, the whole body visible from the top of the head to the shoes with a little space above the head. Keep the same face, age, hair, beard, glasses, skin and identity exactly as in the reference. Keep any head covering exactly as in the reference (kippah, hat, headscarf), same color, size and position, clearly visible on the head; do not remove or add any head covering; keep the same clothing style, extended naturally to the full outfit. ${setting?`Setting: ${setting}, softly out of focus behind the person.`:'Plain soft light-gray studio background.'} Soft even natural light, photorealistic, sharp focus, high detail, vertical 2:3, no text, no watermark.`,
   idle:'Tripod shot with a completely still camera: no zoom, no push-in, no pan, no tilt, no camera movement at all; the framing stays exactly identical from the first frame to the last. The person stands in place, calm and alive: natural breathing, a small shift of weight, hands relax, the person glances slightly to the side and back, blinks, then looks back at the camera with a warm friendly smile and a small nod. Clothes move softly. The person does not walk and does not speak. Full body always in frame, realistic, natural light.',
   pushin:'One continuous shot. The camera smoothly and steadily dollies in from the full body to a chest-up framing of the same person, ending exactly on the final frame. The person stands still and calm, breathing naturally, looking at the camera with a gentle warm expression, mouth closed. Same person, same clothes, same light and background throughout. No cuts, no other movement.',
   pullout:'One continuous shot. The camera smoothly and steadily dollies out from a chest-up framing to the full body of the same person, ending exactly on the final frame. The person stands still and calm, breathing naturally, looking at the camera, mouth closed. Same person, same clothes, same light and background throughout. No cuts, no other movement.'
@@ -591,7 +593,7 @@ async function runBody(c){
   const id=c.id,enc=encodeURIComponent(id),step=(n,t)=>renderBody(null,`יוצר גוף מלא, שלב ${n} מתוך 4: ${t}. להשאיר את הדף פתוח.`);
   try{
     step(1,'תמונת גוף מלא');
-    const full=await hf('bytedance/seedream/v5.0/pro/edit',{prompt:P.full(c.setting||''),image_urls:[`${site}/api/image?id=${enc}&v=${c.imageVersion}`],resolution:'2k',aspect_ratio:'2:3'});
+    const full=await hf('bytedance/seedream/v5.0/pro/edit',{prompt:P.full(c.setting||'',c.appearance||''),image_urls:[`${site}/api/image?id=${enc}&v=${c.imageVersion}`],resolution:'2k',aspect_ratio:'2:3'});
     const fullUrl=outImg(full);if(!fullUrl) throw new Error('לא התקבלה תמונת גוף מלא');
     await scenePut(id,'full',await asJpeg(fullUrl));
     step(2,'פנים לשיחה החיה');
