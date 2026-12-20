@@ -40,8 +40,9 @@ button.end,button.del{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2p
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--soft);display:none}
 #intro{object-fit:cover;z-index:1;transition:opacity .3s ease}
 #intro.out{opacity:0}
-#loop{object-fit:cover;z-index:1;transition:opacity .15s linear}
-#tr{object-fit:cover;z-index:2;transition:opacity .15s linear;background:transparent}
+#loop{position:absolute;inset:0;z-index:1;display:none;transition:opacity .15s linear}
+#loop video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .4s linear;background:transparent}
+#tr{object-fit:cover;z-index:2;transition:opacity .35s ease;background:transparent}
 .idle{text-align:center;padding:24px}
 .idle img{width:140px;height:140px;border-radius:50%;object-fit:cover;object-position:50% 46%;display:block;margin:0 auto 18px}
 .idle p{color:var(--mute);margin:12px 0 0;font-size:15px}
@@ -79,7 +80,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 <div class="idle" id="idle"><img id="face" alt="" hidden><button id="start">התחלת שיחה</button><p>החיבור לוקח בערך 10 שניות</p></div>
 <video id="vid" autoplay playsinline></video>
 <video id="intro" muted playsinline preload="auto"></video>
-<video id="loop" muted loop playsinline preload="auto"></video>
+<div id="loop"><video id="la" muted playsinline preload="auto"></video><video id="lb" muted playsinline preload="auto"></video></div>
 <video id="tr" muted playsinline preload="auto"></video>
 <div class="voice" id="voice">הפנים לא זמינות כרגע.<br>השיחה ממשיכה בקול.</div>
 </div>
@@ -132,7 +133,13 @@ const intro=$('intro');
 // Moving between the live face and the full body uses pre-rendered camera moves (push-in / pull-out)
 // that start and end on the exact frames of the two shots, so it reads as one continuous camera.
 const SCENE=!new URLSearchParams(location.search).has('noscene');
-const loopV=$('loop'),trV=$('tr');let loopOn=false,lastState='',mode='face',moving=false,idleTimer=null;
+const loopV=$('loop'),trV=$('tr'),LA=$('la'),LB=$('lb');let lcur=LA,lnext=LB,lfade=false;
+// Seamless idle loop: a second copy fades in over the end of the first, so the restart never shows.
+function lTick(){ if(!loopOn||lfade||mode!=='body') return; const d=lcur.duration; if(!d||lcur.currentTime<d-0.6) return;
+  lfade=true; lnext.style.zIndex='2'; lcur.style.zIndex='1'; lnext.style.opacity='0'; lnext.currentTime=0.3; lnext.play().catch(()=>{});
+  requestAnimationFrame(()=>{ lnext.style.opacity='1'; });
+  setTimeout(()=>{ lcur.pause(); lcur.style.opacity='0'; const t=lcur; lcur=lnext; lnext=t; lfade=false; },450); }
+LA.addEventListener('timeupdate',lTick);LB.addEventListener('timeupdate',lTick);let loopOn=false,lastState='',mode='face',moving=false,idleTimer=null;
 const IDLE_MS=20000;
 const vurl=k=>`/api/image?id=${encodeURIComponent(current.id)}&kind=${k}&v=${current.introVersion||0}`;
 const clips={};
@@ -140,10 +147,10 @@ function preload(k){ const v=document.createElement('video');v.muted=true;v.play
 function startLoop(){
   if(!SCENE||!current||!current.introVersion) return;
   preload('pushin');preload('pullout');
-  loopV.src=vurl('intro');
-  loopV.onerror=()=>{loopOn=false;loopV.style.display='none';};
-  loopV.oncanplay=()=>{ if(!loopOn){loopOn=true;loopV.style.opacity='0';loopV.style.display='block';if(lastState==='listening')armIdle();} };
-  loopV.load();
+  for(const v of [LA,LB]){v.src=vurl('intro');v.load();}
+  LA.style.opacity='1';LB.style.opacity='0';LA.style.zIndex='1';LB.style.zIndex='2';lcur=LA;lnext=LB;
+  LA.onerror=()=>{loopOn=false;loopV.style.display='none';};
+  LA.oncanplay=()=>{ if(!loopOn){loopOn=true;loopV.style.opacity='0';loopV.style.display='block';if(lastState==='listening')armIdle();} };
 }
 function show(el,on){ el.style.display='block'; el.style.opacity=on?'1':'0'; }
 function playClip(k,rate){ return new Promise(res=>{ if(!clips[k]){res(false);return;} trV.src=clips[k];trV.playbackRate=rate;trV.currentTime=0;
@@ -152,7 +159,7 @@ function playClip(k,rate){ return new Promise(res=>{ if(!clips[k]){res(false);re
 async function toBody(){
   if(mode!=='face'||moving||!loopOn) return; moving=true;
   const ok=await playClip('pullout',1.15);          // first frame = live face framing
-  loopV.currentTime=0; loopV.play().catch(()=>{}); show(loopV,true);
+  lcur.currentTime=0.2; lcur.play().catch(()=>{}); show(loopV,true);
   if(ok){ setTimeout(()=>{trV.style.opacity='0';},60); }
   mode='body'; moving=false;
   if(lastState!=='listening'||talking) toFace();
@@ -162,7 +169,7 @@ async function toFace(){
   if(intro.style.display==='block'&&liveReady){ introPlaying=false; hideIntro(); }
   if(mode!=='body'||moving) return; moving=true;
   const ok=await playClip('pushin',1.6);             // last frame = live face framing
-  loopV.style.opacity='0'; loopV.pause();
+  loopV.style.opacity='0'; LA.pause(); LB.pause();
   setTimeout(()=>{ trV.style.opacity='0'; },ok?40:0);
   mode='face'; moving=false;
 }
@@ -173,7 +180,7 @@ function sceneState(k){
   if(!SCENE||!loopOn) return;
   if(k==='listening'||k==='idle') armIdle();
 }
-function stopLoop(){ clearTimeout(idleTimer);loopOn=false;mode='face';moving=false;loopV.style.display='none';trV.style.display='none';loopV.removeAttribute('src');loopV.load();trV.removeAttribute('src');for(const k in clips)delete clips[k]; }
+function stopLoop(){ clearTimeout(idleTimer);loopOn=false;mode='face';moving=false;loopV.style.display='none';trV.style.display='none';for(const v of [LA,LB]){v.pause();v.removeAttribute('src');v.load();}trV.removeAttribute('src');for(const k in clips)delete clips[k]; }
 let introPlaying=false,liveReady=false;
 
 // The walk-in clip plays while the live call connects; when both are done we fade to the live avatar.
