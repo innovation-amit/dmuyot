@@ -1,5 +1,6 @@
 // GET /api/image?id=<character id>              : the character's photo.
-// GET /api/image?id=<character id>&kind=intro   : the character's walk-in video (supports Range for Safari).
+// GET /api/image?id=<character id>&kind=intro   : the character's walk-in / idle video (supports Range for Safari).
+// GET /api/image?id=<character id>&kind=pushin|pullout : camera moves between full body and the live face.
 // Public on purpose: LemonSlice fetches the photo to animate the face.
 import { images } from "./_lib.mjs";
 
@@ -7,7 +8,8 @@ export default async (req) => {
   const q = new URL(req.url).searchParams;
   const id = q.get("id");
   if (!id) return new Response("missing id", { status: 400 });
-  const key = q.get("kind") === "intro" ? `${id}--intro` : id;
+  const kind = q.get("kind");
+  const key = ["intro", "pushin", "pullout"].includes(kind) ? `${id}--${kind}` : id;
   const res = await images().getWithMetadata(key, { type: "arrayBuffer" });
   if (!res) return new Response("not found", { status: 404 });
   const data = new Uint8Array(res.data);
