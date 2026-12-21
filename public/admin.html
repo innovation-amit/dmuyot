@@ -108,7 +108,8 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 .ccard .upd{display:flex;gap:6px;align-items:center;margin-top:4px}
 .ccard .upd input{width:120px;padding:6px 8px;font-size:14px}
 .ccard .upd button{min-height:34px;padding:0 12px;font-size:14px}
-.ccard a{color:var(--navy);font-weight:800;font-size:14px}
+.ccard a.topup{display:inline-flex;align-items:center;justify-content:center;min-height:38px;margin-top:6px;border-radius:8px;background:var(--navy);color:#fff;font-weight:800;font-size:15px;text-decoration:none}
+.ccard.red a.topup{background:var(--red)}
 .costs{margin-top:16px;border:1.5px solid var(--line);border-radius:8px;padding:14px;background:var(--soft)}
 .costs table{width:100%;border-collapse:collapse;font-size:15px}
 .costs td{padding:4px 0}.costs td:last-child{text-align:left;font-weight:800;white-space:nowrap}
@@ -331,6 +332,7 @@ async function enter(){
 }
 
 // ---- credits and monthly cost ----
+const TOPUP={lemonslice:'שם לוחצים Enable overage או משדרגים תוכנית',elevenlabs:'שם לוחצים Add credits',cartesia:'שם לוחצים Enable ליד Overages או Change plan',openai:'שם לוחצים Buy credits',higgsfield:'שם לוחצים Add funds',livekit:'שם לוחצים Upgrade',netlify:'שם לוחצים Purchase credits'};
 const money=n=>'$'+(Math.round(n*100)/100).toLocaleString('en',{maximumFractionDigits:2});
 async function loadCredits(){
   let d;
@@ -349,13 +351,13 @@ async function loadCredits(){
     const big=s.left==null?'':(isMoney?money(s.left):Math.round(s.left).toLocaleString('en')+(s.quota?' / '+Math.round(s.quota).toLocaleString('en'):'')+' '+esc(s.unit||''));
     const meter=s.pct!=null?`<div class="meter"><i style="width:${Math.max(2,Math.min(100,s.pct))}%"></i></div>`:'';
     const upd=s.estimated?`<div class="upd"><input type="number" step="any" placeholder="${s.id==='livekit'?'Krisp שנוצלו':isMoney?'יתרה ב-$':'כמה נשאר'}" aria-label="מה עמוד החשבון מראה עכשיו"><button class="sec" data-id="${s.id}">עדכון</button></div><p class="plan">${s.as_of?'עודכן לאחרונה '+new Date(s.as_of).toLocaleDateString('he-IL'):''} · הערכה לפי השיחות מאז</p>`:(s.live?'<p class="plan">נקרא ישירות מהחשבון</p>':'');
-    return `<div class="ccard ${s.level}"><h3>${esc(s.name)}</h3><div class="plan">${esc(s.plan||'')}${s.price?' · '+money(s.price)+' לחודש':''}</div>${big?`<div class="big">${big}</div>`:''}${meter}<p>${esc(s.detail||'')}</p>${s.warn?`<p class="warnline">${esc(s.warn)}</p>`:''}${upd}<a href="${esc(s.url)}" target="_blank" rel="noopener">לעמוד החשבון ←</a></div>`;
+    return `<div class="ccard ${s.level}"><h3>${esc(s.name)}</h3><div class="plan">${esc(s.plan||'')}${s.price?' · '+money(s.price)+' לחודש':''}</div>${big?`<div class="big">${big}</div>`:''}${meter}<p>${esc(s.detail||'')}</p>${s.warn?`<p class="warnline">${esc(s.warn)}</p>`:''}${upd}<a class="topup" href="${esc(s.url)}" target="_blank" rel="noopener">הוספת כסף / קרדיטים ←</a>${TOPUP[s.id]?`<p class="plan">${esc(TOPUP[s.id])}</p>`:''}</div>`;
   }).join('');
   const m=d.month;
   const costs=`<div class="costs"><b>עלות חודשית (צפי לסוף החודש)</b>
 <p class="hint">החודש עד עכשיו: ${m.conversations} שיחות, ${m.minutes} דקות (${m.face_minutes} דקות של פנים). בקצב הזה: כ-${m.projected_minutes} דקות עד סוף החודש.</p>
 <table>
-<tr><td>מנויים קבועים (LemonSlice, ElevenLabs, Cartesia)</td><td>${money(m.fixed)}</td></tr>
+<tr><td>מנויים קבועים (LemonSlice, ElevenLabs, Netlify, Cartesia)</td><td>${money(m.fixed)}</td></tr>
 <tr><td>OpenAI (לפי דקות שיחה)</td><td>${money(m.extra.openai)}</td></tr>
 <tr><td>Higgsfield (תמונות וסרטונים)</td><td>${money(m.extra.higgsfield)}</td></tr>
 <tr><td>LemonSlice מעבר ל-${m.lemonslice_included_minutes} הדקות שבמנוי</td><td>${money(m.extra.lemonslice)}</td></tr>
