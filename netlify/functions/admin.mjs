@@ -99,6 +99,7 @@ async function save(form) {
     appearance: field("appearance"),
     lived_until: field("lived_until"),
     web_search: field("web_search") === "true",
+    gender: field("gender") === "f" ? "f" : "m",
     framing: FRAMINGS.includes(field("framing")) ? field("framing") : existing?.framing || "bust",
     updated_at: new Date().toISOString(),
   };
