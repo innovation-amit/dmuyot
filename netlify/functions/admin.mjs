@@ -25,6 +25,7 @@ export default async (req) => {
     if (action === "clone") return clone(await req.formData());
     if (action === "tts") return tts(await req.json());
     if (action === "transcribe") return transcribe(await req.formData());
+    if (action === "isolate") return isolate(await req.formData());
     if (action === "cartesia_clone") return cartesiaClone(await req.formData());
     if (action === "cartesia_tts") return cartesiaTts(await req.json());
     return fail("unknown action");
@@ -138,6 +139,19 @@ async function clone(form) {
   const text = await r.text();
   if (!r.ok) return fail(`ElevenLabs ${r.status}: ${text}`, 502);
   return json(JSON.parse(text));
+}
+
+// POST isolate multipart {audio} -> the same speech with background noise removed (ElevenLabs Voice Isolator)
+async function isolate(form) {
+  const key = process.env.ELEVEN_API_KEY;
+  if (!key) return fail("ELEVEN_API_KEY missing", 500);
+  const audio = form.get("audio");
+  if (!audio || typeof audio !== "object" || !audio.size) return fail("no audio");
+  const body = new FormData();
+  body.append("audio", audio, audio.name || "voice.wav");
+  const r = await fetch(`${EL}/v1/audio-isolation`, { method: "POST", headers: { "xi-api-key": key }, body });
+  if (!r.ok) return fail(`ElevenLabs ${r.status}: ${await r.text()}`, 502);
+  return new Response(await r.arrayBuffer(), { headers: { "content-type": r.headers.get("content-type") || "audio/mpeg" } });
 }
 
 // ---- Cartesia: cloned voices of real people, made only from their own consent recording ----
