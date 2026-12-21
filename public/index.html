@@ -48,6 +48,8 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 .idle img{width:140px;height:140px;border-radius:50%;object-fit:cover;object-position:50% 46%;display:block;margin:0 auto 18px}
 .idle p{color:var(--mute);margin:12px 0 0;font-size:15px}
 .voice{font-size:19px;font-weight:800;text-align:center;padding:24px;display:none}
+.heard{width:min(100%,560px);margin:0 auto 6px;font-size:15px;color:var(--navy);opacity:.75;text-align:start}
+.heard span{font-weight:700}
 .cap{width:min(100%,560px);margin:0 auto;border:2px solid var(--navy);border-radius:8px;padding:10px 14px;font-size:19px;min-height:3.2em;visibility:hidden}
 .bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .ptt{display:block;margin:0 auto;width:min(100%,420px);min-height:64px;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -87,6 +89,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 <video id="tr" muted playsinline preload="auto"></video>
 <div class="voice" id="voice">הפנים לא זמינות כרגע.<br>השיחה ממשיכה בקול.</div>
 </div>
+<div class="heard" id="heard" hidden><span>הדמות שמעה:</span> <q id="heardText"></q></div>
 <div class="cap" id="cap"></div>
 <div class="state" id="state"></div>
 <button class="ptt" id="ptt" hidden>לחצו והחזיקו כדי לדבר</button>
@@ -131,7 +134,7 @@ async function ask(text){
   try{ await room.localParticipant.sendText(text,{topic:'lk.chat'}); setState('thinking'); }
   catch(e){ console.warn('ask',e); st.textContent='לא הצלחתי לשלוח את השאלה, נסו לשאול בקול.'; }
 }
-let room=null,micOn=true,capTimer,faceTimer,current=null,talking=false;
+let heardT,room=null,micOn=true,capTimer,faceTimer,current=null,talking=false;
 const QS=new URLSearchParams(location.search);
 const TEST=QS.get('test');                       // admin test of a draft: /?test=<id>
 let PW='';try{PW=sessionStorage.getItem('dmuyot-pw')||''}catch(e){}
@@ -301,7 +304,13 @@ async function start(){
     room.on(LK.RoomEvent.AudioPlaybackStatusChanged,()=>{ $('unmute').hidden=room?room.canPlaybackAudio:true; });
     room.on(LK.RoomEvent.ParticipantAttributesChanged,(ch,p)=>{ if(p&&ch&&ch['lk.agent.state']){ setState(ch['lk.agent.state']); sceneState(ch['lk.agent.state']); } });
     room.registerTextStreamHandler('lk.transcription',async(reader,info)=>{
-      if(info.identity===room.localParticipant.identity) return;
+      if(info.identity===room.localParticipant.identity){
+        // what the character heard from the student, so you can tell if it understood
+        let said='';clearTimeout(heardT);
+        for await(const chunk of reader){ if(chunk){ said+=chunk; $('heardText').textContent=said.trim(); $('heard').hidden=!said.trim(); } }
+        heardT=setTimeout(()=>{$('heard').hidden=true;},15000);
+        return;
+      }
       let txt='';
       toFace();
       for await(const chunk of reader){ if(chunk){ txt+=chunk; showCaption(txt); } }
@@ -327,7 +336,7 @@ function reset(){
   clearTimeout(faceTimer);stopLoop();
   introPlaying=false;liveReady=true;intro.style.display='none';intro.removeAttribute('src');
   vid.style.display='none';$('voice').style.display='none';$('idle').style.display='';$('start').disabled=false;
-  $('mic').hidden=true;$('end').hidden=true;$('unmute').hidden=true;$('ptt').hidden=true;$('sugg').hidden=true;$('state').textContent='';talking=false;$('ptt').classList.remove('on');cap.style.visibility='hidden';$('audio').innerHTML='';
+  $('mic').hidden=true;$('end').hidden=true;$('unmute').hidden=true;$('ptt').hidden=true;$('sugg').hidden=true;$('state').textContent='';talking=false;$('ptt').classList.remove('on');cap.style.visibility='hidden';$('heard').hidden=true;$('audio').innerHTML='';
   st.textContent='השיחה הסתיימה.';room=null;micOn=true;$('mic').textContent='השתקת מיקרופון';
 }
 
