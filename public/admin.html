@@ -348,7 +348,7 @@ async function loadCredits(){
     const isMoney=s.unit==='$';
     const big=s.left==null?'':(isMoney?money(s.left):Math.round(s.left).toLocaleString('en')+(s.quota?' / '+Math.round(s.quota).toLocaleString('en'):'')+' '+esc(s.unit||''));
     const meter=s.pct!=null?`<div class="meter"><i style="width:${Math.max(2,Math.min(100,s.pct))}%"></i></div>`:'';
-    const upd=s.estimated&&s.id!=='livekit'?`<div class="upd"><input type="number" step="any" placeholder="${isMoney?'יתרה ב-$':'כמה נשאר'}" aria-label="מה עמוד החשבון מראה עכשיו"><button class="sec" data-id="${s.id}">עדכון</button></div><p class="plan">${s.as_of?'עודכן לאחרונה '+new Date(s.as_of).toLocaleDateString('he-IL'):''} · הערכה לפי השיחות מאז</p>`:(s.live?'<p class="plan">נקרא ישירות מהחשבון</p>':'');
+    const upd=s.estimated?`<div class="upd"><input type="number" step="any" placeholder="${s.id==='livekit'?'Krisp שנוצלו':isMoney?'יתרה ב-$':'כמה נשאר'}" aria-label="מה עמוד החשבון מראה עכשיו"><button class="sec" data-id="${s.id}">עדכון</button></div><p class="plan">${s.as_of?'עודכן לאחרונה '+new Date(s.as_of).toLocaleDateString('he-IL'):''} · הערכה לפי השיחות מאז</p>`:(s.live?'<p class="plan">נקרא ישירות מהחשבון</p>':'');
     return `<div class="ccard ${s.level}"><h3>${esc(s.name)}</h3><div class="plan">${esc(s.plan||'')}${s.price?' · '+money(s.price)+' לחודש':''}</div>${big?`<div class="big">${big}</div>`:''}${meter}<p>${esc(s.detail||'')}</p>${s.warn?`<p class="warnline">${esc(s.warn)}</p>`:''}${upd}<a href="${esc(s.url)}" target="_blank" rel="noopener">לעמוד החשבון ←</a></div>`;
   }).join('');
   const m=d.month;
@@ -359,7 +359,7 @@ async function loadCredits(){
 <tr><td>OpenAI (לפי דקות שיחה)</td><td>${money(m.extra.openai)}</td></tr>
 <tr><td>Higgsfield (תמונות וסרטונים)</td><td>${money(m.extra.higgsfield)}</td></tr>
 <tr><td>LemonSlice מעבר ל-${m.lemonslice_included_minutes} הדקות שבמנוי</td><td>${money(m.extra.lemonslice)}</td></tr>
-<tr><td>LiveKit מעבר למכסה החינמית</td><td>${money(m.extra.livekit)}</td></tr>
+<tr><td>LiveKit (תוכנית Ship, כשעוברים 100 דקות סינון רעשים בחודש)</td><td>${money(m.extra.livekit)}</td></tr>
 <tr class="total"><td>סה״כ צפוי לחודש</td><td>${money(m.total)}</td></tr>
 </table>
 <p class="hint" style="margin-top:8px">כל דקת שיחה נוספת עולה בערך ${money(m.per_minute)} (פנים + מוח). שיחה עם שתי דמויות עולה כמעט כפול.</p></div>`;
