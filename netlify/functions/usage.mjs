@@ -57,6 +57,8 @@ const SPENT = [
   { date: "2026-12-20", what: "Higgsfield API: טעינת יתרה (תמונות וסרטוני גוף מלא)", usd: 15 },
   { date: "2026-12-21", what: "Cartesia: מנוי Pro (הקול של דוידי)", usd: 5 },
   { date: "2026-12-21", what: "OpenAI: שתי טעינות של $5", usd: 10.01 },
+  { date: "2026-12-13", what: "Higgsfield (האתר, תוכנית Ultra): פיילוט אמנון וסרטוני הגוף המלא, כ-2,100 קרדיטים (הערכה)", usd: 95 },
+  { date: "2026-12-21", what: "Claude: כשבוע עבודה אינטנסיבית על הפרויקט, חלק יחסי מהמנוי (הערכה)", usd: 50 },
 ];
 
 export async function getBilling() {
