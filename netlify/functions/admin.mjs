@@ -6,7 +6,7 @@
 //   POST clone   multipart form: name + sample files -> new ElevenLabs voice
 //   POST transcribe multipart file -> {text} (ElevenLabs speech-to-text, Hebrew)
 //   POST tts     {voice_id, text, stability, similarity_boost} -> mp3 sample with those voice settings
-import { characters, fail, images, isAdmin, json, listAll, slug } from "./_lib.mjs";
+import { characters, fail, images, isAdmin, json, listAll, settings, slug } from "./_lib.mjs";
 
 const EL = "https://api.elevenlabs.io";
 const MAX_PHOTO = 4 * 1024 * 1024;
@@ -19,12 +19,14 @@ export default async (req) => {
   try {
     if (action === "list") return json(await listAll());
     if (action === "voices") return voices();
+    if (action === "pronunciations") return json((await settings().get("pronunciations", { type: "json" })) || {});
     if (req.method !== "POST") return fail("POST only", 405);
     if (action === "save") return save(await req.formData());
     if (action === "delete") return remove(await req.json());
     if (action === "clone") return clone(await req.formData());
     if (action === "tts") return tts(await req.json());
     if (action === "transcribe") return transcribe(await req.formData());
+    if (action === "save_pronunciations") return savePronunciations(await req.json());
     if (action === "isolate") return isolate(await req.formData());
     if (action === "cartesia_clone") return cartesiaClone(await req.formData());
     if (action === "cartesia_tts") return cartesiaTts(await req.json());
@@ -139,6 +141,17 @@ async function clone(form) {
   const text = await r.text();
   if (!r.ok) return fail(`ElevenLabs ${r.status}: ${text}`, 502);
   return json(JSON.parse(text));
+}
+
+// POST save_pronunciations {words:{plain: with_niqqud}} : used by every character on its next conversation
+async function savePronunciations({ words } = {}) {
+  const clean = {};
+  for (const [k, v] of Object.entries(words || {})) {
+    const a = String(k).trim(), b = String(v).trim();
+    if (a && b && a.length <= 40 && b.length <= 80) clean[a] = b;
+  }
+  await settings().setJSON("pronunciations", clean);
+  return json({ ok: true, count: Object.keys(clean).length });
 }
 
 // POST isolate multipart {audio} -> the same speech with background noise removed (ElevenLabs Voice Isolator)

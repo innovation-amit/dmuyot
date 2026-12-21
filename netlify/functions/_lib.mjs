@@ -8,6 +8,7 @@ import { getStore } from "@netlify/blobs";
 
 export const characters = () => getStore({ name: "characters", consistency: "strong" });
 export const images = () => getStore({ name: "character-images", consistency: "strong" });
+export const settings = () => getStore({ name: "settings", consistency: "strong" });
 
 export const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
