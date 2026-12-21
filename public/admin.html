@@ -361,7 +361,9 @@ ${(m.lines||[]).map(l=>`<tr><td>${esc(l.label)}</td><td>${money(l.usd)}</td></tr
 <tr class="total"><td>סה״כ צפוי לחודש</td><td>${money(m.total)}</td></tr>
 </table>
 <p class="hint" style="margin-top:8px">כל דקת שיחה נוספת עולה בערך ${money(m.per_minute)} (פנים + מוח). שיחה עם שתי דמויות עולה כמעט כפול.</p></div>`;
-  $('creditsBody').innerHTML='<div class="cgrid">'+cards+'</div>'+costs;
+  const sp=d.spent||{items:[]};
+  const spent=sp.items.length?`<div class="costs"><b>כמה הוצאנו עד היום (הקמה וחודש ראשון)</b><table>${sp.items.map(x=>`<tr><td>${esc(new Date(x.date).toLocaleDateString('he-IL'))} · ${esc(x.what)}</td><td>${money(x.usd)}</td></tr>`).join('')}<tr class="total"><td>סה״כ שולם עד היום</td><td>${money(sp.total)}</td></tr></table><p class="hint" style="margin-top:8px">לפי החשבוניות בכל שירות. המנויים כאן הם גם החודש הראשון של העלות החודשית.</p></div>`:'';
+  $('creditsBody').innerHTML='<div class="cgrid">'+cards+'</div>'+costs+spent;
   if(al.some(a=>a.level==='red')) $('creditsBox').open=true;
 }
 $('creditsBody').addEventListener('click',async e=>{
