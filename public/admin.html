@@ -68,6 +68,9 @@ summary{cursor:pointer;font-weight:800}
 h2.step{display:flex;align-items:center;gap:10px;font-size:22px;margin:34px 0 4px;padding-top:18px;border-top:1px solid var(--line)}
 h2.step:first-of-type{margin-top:0;padding-top:0;border-top:0}
 h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:16px;flex:none}
+.rechint{margin:12px 0 4px;padding:10px 12px;border-radius:8px;background:#fff8ea;border:1.5px solid #d9a441;font-weight:700;font-size:15px}
+.rechint.ready{background:#eef8f3;border-color:#3e8a6e}
+.rechint.busy{background:#f3f5fa;border-color:var(--navy)}
 .rectext{background:#f6f7f9;border-radius:8px;padding:12px 14px;font-size:19px;line-height:1.7;margin:8px 0}
 .rectext b{display:block;margin-bottom:6px}
 .notice{margin-top:10px;padding:10px 12px;border-radius:8px;border:1.5px solid #d9a441;background:#fff8ea;font-size:15px}
@@ -152,7 +155,8 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <label class="check" style="margin-top:12px;font-weight:600"><input type="checkbox" id="recClean" checked> ניקוי רעשי רקע ואיזון עוצמה (מומלץ)</label>
 <audio id="recPreview" controls hidden style="width:100%;margin-top:8px"></audio>
 <div class="bar" id="recCompare" hidden><button type="button" class="sec" id="recPlayRaw">השמעת המקור (לפני ניקוי)</button></div>
-<div class="bar"><button type="button" id="recUse" hidden>יצירת הקול מההקלטה</button></div>
+<p id="recHint" class="rechint"></p>
+<div class="bar"><button type="button" id="recUse" disabled>יצירת הקול מההקלטה</button></div>
 </details>
 <details id="pronBox">
 <summary>תיקוני הגייה (לכל הדמויות)</summary>
@@ -466,7 +470,7 @@ function renderRecText(){
 $('name').addEventListener('input',renderRecText);
 let rec=null,recChunks=[],recBlob=null,recT0=0,recTimer=null;
 let recSource='mic';
-function resetRec(){if(rec&&rec.state==='recording')rec.stop();rec=null;recBlob=null;recRaw=null;$('recCompare').hidden=true;recSource='mic';$('recFile').value='';$('recConsent').checked=false;$('recConsentWrap').hidden=true;clearInterval(recTimer);$('recBtn').textContent='התחלת הקלטה';$('recTime').textContent='';$('recPreview').hidden=true;$('recUse').hidden=true;}
+function resetRec(){if(rec&&rec.state==='recording')rec.stop();rec=null;recBlob=null;recRaw=null;$('recCompare').hidden=true;recSource='mic';$('recFile').value='';$('recConsent').checked=false;$('recConsentWrap').hidden=true;clearInterval(recTimer);$('recBtn').textContent='התחלת הקלטה';$('recTime').textContent='';$('recPreview').hidden=true;recBusy=false;setTimeout(recGuide,0);}
 $('recBtn').addEventListener('click',async()=>{
   if(rec&&rec.state==='recording'){rec.stop();return;}
   if(!sel){msg('קודם צריך לשמור את הדמות (כפתור "שמירה" למטה), ורק אז להקליט','err');return;}
@@ -479,20 +483,31 @@ $('recBtn').addEventListener('click',async()=>{
   rec.onstop=async()=>{
     stream.getTracks().forEach(t=>t.stop());clearInterval(recTimer);$('recBtn').textContent='הקלטה מחדש';
     const secs=(Date.now()-recT0)/1000;
-    if(secs<25){msg('ההקלטה קצרה מדי. צריך לקרוא את כל הטקסט, בערך דקה','err');return;}
+    if(secs<25){msg('ההקלטה קצרה מדי. צריך לקרוא את כל הטקסט, בערך דקה','err');recGuide();return;}
     // Cartesia does not take Safari's mp4 audio, so every recording becomes a clean mono WAV
     try{
       const ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});
       const buf=await ctx.decodeAudioData(await new Blob(recChunks).arrayBuffer());ctx.close();
       await prepareVoice(wav(buf.getChannelData(0).subarray(0,buf.sampleRate*60),buf.sampleRate));
-    }catch(e){msg('לא הצלחתי לעבד את ההקלטה. כדאי לנסות להקליט שוב','err');}
+    }catch(e){recBusy=false;msg('לא הצלחתי לעבד את ההקלטה. כדאי לנסות להקליט שוב','err');recGuide();}
   };
-  rec.start(1000);recT0=Date.now();$('recBtn').textContent='סיום הקלטה';$('recPreview').hidden=true;$('recUse').hidden=true;
+  rec.start(1000);recT0=Date.now();setTimeout(recGuide,0);$('recBtn').textContent='סיום הקלטה';$('recPreview').hidden=true;$('recUse').hidden=true;
   recTimer=setInterval(()=>{const s=Math.round((Date.now()-recT0)/1000);$('recTime').textContent=' '+s+' שניות';if(s>=90)rec.stop();},500);
 });
 // ---- cleaning: ElevenLabs Voice Isolator removes background noise, then the level is evened out.
 // A guard keeps the original if cleaning seems to have hurt the voice.
-let recRaw=null;
+let recRaw=null,recBusy=false;
+// one always-visible line that says exactly what is missing before the voice can be made
+function recGuide(){
+  const h=$('recHint'),b=$('recUse');let t,k='';
+  if(!sel) t='כדי להתחיל: קודם לשמור את הדמות (כפתור "שמירה" בתחתית הדף).';
+  else if(rec&&rec.state==='recording'){t='מקליט... לקרוא את הטקסט בקול, ובסוף ללחוץ "סיום הקלטה".';k='busy';}
+  else if(recBusy){t='מעבד את הקול ומנקה רעשים... זה לוקח עד חצי דקה.';k='busy';}
+  else if(!recBlob) t='כדי להתקדם: להקליט את הטקסט שלמעלה (בערך דקה), או להעלות קובץ קול או וידאו של האדם.';
+  else if(recSource==='upload'&&!$('recConsent').checked) t='כמעט: לסמן את התיבה "לאדם שבהקלטה יש הסכמה מתועדת", ואז ללחוץ "יצירת הקול".';
+  else {t='הכול מוכן. כדאי להאזין רגע להקלטה, ואז ללחוץ "יצירת הקול מההקלטה".';k='ready';}
+  h.textContent=t;h.className='rechint '+k;b.hidden=false;b.disabled=k!=='ready';
+}
 function speechRms(d){let s=0,n=0;for(let i=0;i<d.length;i+=4){const a=Math.abs(d[i]);if(a>0.01){s+=a*a;n++;}}return n?Math.sqrt(s/n):0;}
 function evenLevel(d){
   const rms=speechRms(d);let peak=0;for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>peak)peak=a;}
@@ -502,7 +517,7 @@ function evenLevel(d){
 }
 async function decode24(blob){const ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});const b=await ctx.decodeAudioData(await blob.arrayBuffer());ctx.close();return b.getChannelData(0);}
 async function prepareVoice(raw){
-  recRaw=raw;recBlob=null;$('recUse').hidden=true;$('recCompare').hidden=true;
+  recRaw=raw;recBlob=null;$('recCompare').hidden=true;recBusy=true;recGuide();
   let final=null,note='';
   const rawData=await decode24(raw);
   if($('recClean').checked){
@@ -519,11 +534,12 @@ async function prepareVoice(raw){
   }
   recBlob=wav(evenLevel(final||rawData),24000);
   $('recPreview').src=URL.createObjectURL(recBlob);$('recPreview').hidden=false;$('recUse').hidden=false;
-  $('recCompare').hidden=!final;
+  $('recCompare').hidden=!final;recBusy=false;recGuide();
   const next=recSource==='upload'?'אם רק האדם עצמו מדבר, לסמן את ההסכמה וללחוץ "יצירת הקול מההקלטה".':'אם זה נשמע טוב, ללחוץ "יצירת הקול מההקלטה".';
   msg((final?'ההקלטה נוקתה. כדאי להאזין רגע. ':'')+(note?note+' ':'')+next,note?'err':'ok');
 }
 $('recPlayRaw').addEventListener('click',()=>{if(!recRaw)return;const a=$('audio');a.src=URL.createObjectURL(recRaw);a.play().catch(()=>{});});
+$('recConsent').addEventListener('change',recGuide);
 $('recClean').addEventListener('change',()=>{if(recRaw)prepareVoice(recRaw);});
 // an uploaded audio or video file: the speech is taken out in the browser as a clean mono WAV (up to 60 seconds)
 $('recFile').addEventListener('change',async()=>{
@@ -537,7 +553,7 @@ $('recFile').addEventListener('change',async()=>{
     const data=buf.getChannelData(0),start=buf.duration>70?Math.floor(buf.sampleRate*2):0;
     recSource='upload';$('recConsentWrap').hidden=false;
     await prepareVoice(wav(data.subarray(start,start+buf.sampleRate*60),buf.sampleRate));
-  }catch(e){msg('לא הצלחתי לקרוא את הקובץ. אפשר לנסות קובץ mp3, wav או mp4','err');}
+  }catch(e){recBusy=false;msg('לא הצלחתי לקרוא את הקובץ. אפשר לנסות קובץ mp3, wav או mp4','err');recGuide();}
 });
 $('recUse').addEventListener('click',async()=>{
   if(!recBlob||!sel)return;
