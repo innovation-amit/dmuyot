@@ -1,0 +1,285 @@
+// /api/usage (admin only): credits left in every service the characters use, and what it costs per month.
+//   GET                              -> {services:[...], month:{...}, alerts:[...]}
+//   POST ?action=snapshot {id, ...}   -> save what the service's own billing page shows now
+//
+// Where an API gives the number (ElevenLabs) it is read live. For the rest, the admin copies
+// the number from the service's billing page ("snapshot"), and this function subtracts what was
+// used since then, counted from the conversation reports the agent sends to /api/log.
+import { getStore } from "@netlify/blobs";
+import { characters, fail, isAdmin, json, settings } from "./_lib.mjs";
+
+const logs = () => getStore({ name: "conversation-logs", consistency: "strong" });
+
+// What we know about each plan. Prices in USD. Edited from the admin screen through snapshots.
+const DEFAULTS = {
+  lemonslice: {
+    name: "LemonSlice (הפנים של הדמויות)", plan: "Creator", price: 40, quota: 5400, unit: "קרדיטים",
+    left: 770, as_of: "2026-12-21T14:40:00Z", renew_day: 20, per_face_min: 24.6, overage: false, overage_per_min: 0.19,
+    url: "https://lemonslice.com/billing",
+  },
+  elevenlabs: {
+    name: "ElevenLabs (זיהוי דיבור וקולות)", plan: "Creator", price: 22, quota: 131000, unit: "קרדיטים",
+    url: "https://elevenlabs.io/app/subscription",
+  },
+  cartesia: {
+    name: "Cartesia (הקול של דוידי)", plan: "Pro", price: 5, quota: 119000, unit: "קרדיטים",
+    left: 113050, as_of: "2026-12-21T14:40:00Z", renew_day: 21, per_voice_min: 450, url: "https://play.cartesia.ai/settings/subscription",
+  },
+  openai: {
+    name: "OpenAI (המוח של הדמויות)", plan: "תשלום לפי שימוש", price: 0, unit: "$",
+    left: 9.89, as_of: "2026-12-21T14:40:00Z", per_min: 0.03, auto_reload: true, reload_note: "כשהיתרה יורדת ל-$5 נטען אוטומטית ל-$10",
+    url: "https://platform.openai.com/settings/organization/billing/overview",
+  },
+  higgsfield: {
+    name: "Higgsfield API (יצירת תמונות וסרטוני גוף מלא)", plan: "תשלום לפי שימוש", price: 0, unit: "$",
+    left: 0.59, as_of: "2026-12-21T14:40:00Z", url: "https://open.higgsfield.ai/billing",
+  },
+  livekit: {
+    name: "LiveKit (חדר השיחה והשרת)", plan: "Build (חינם)", price: 0, quota: 1000, unit: "דקות",
+    krisp_quota: 100, next_plan: "Ship", next_price: 50, url: "https://cloud.livekit.io/projects/p_288uq052600/settings/billing",
+  },
+  netlify: { name: "Netlify (האתר)", plan: "Free", price: 0, unit: "", url: "https://app.netlify.com/projects/dmuyot" },
+};
+
+export async function getBilling() {
+  const saved = (await settings().get("billing", { type: "json" })) || {};
+  const out = {};
+  for (const [id, d] of Object.entries(DEFAULTS)) out[id] = { ...d, ...(saved[id] || {}) };
+  return out;
+}
+
+// Money the Higgsfield proxy spent, recorded by hf.mjs from Higgsfield's own estimate.
+export async function addHiggsfieldSpend(usd, what) {
+  const n = Number(usd);
+  if (!Number.isFinite(n) || n <= 0) return;
+  const s = settings();
+  const list = (await s.get("hf_spend", { type: "json" })) || [];
+  list.push({ at: new Date().toISOString(), usd: n, what: String(what || "").slice(0, 80) });
+  await s.setJSON("hf_spend", list.slice(-2000));
+}
+
+// The last renewal on or before now, for a plan that renews on day `day` of the month.
+function lastRenewal(day, now = new Date()) {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), Math.min(day, 28)));
+  if (d > now) d.setUTCMonth(d.getUTCMonth() - 1);
+  return d;
+}
+function nextRenewal(day, now = new Date()) {
+  const d = lastRenewal(day, now);
+  d.setUTCMonth(d.getUTCMonth() + 1);
+  return d;
+}
+
+async function readReports(sinceIso) {
+  const store = logs();
+  const { blobs } = await store.list();
+  const keys = blobs.map((b) => b.key).filter((k) => k >= sinceIso).sort();
+  const items = await Promise.all(keys.map((k) => store.get(k, { type: "json" }).catch(() => null)));
+  return items.filter(Boolean).map((x) => {
+    const sec = Number(x.duration) || 0;
+    const ch = String(x.character || "");
+    const ids = ch.startsWith("panel:") ? ch.slice(6).split("+") : [ch];
+    return { at: x.received_at || "", sec, ids, panel: ch.startsWith("panel:") };
+  });
+}
+
+function sum(reports, since, cartesiaIds) {
+  let minutes = 0, faceMin = 0, agentMin = 0, voiceMin = 0, n = 0;
+  for (const r of reports) {
+    if (r.at < since) continue;
+    const m = r.sec / 60;
+    n += 1;
+    minutes += m;
+    faceMin += m * (r.panel ? 2 : 1);
+    agentMin += Math.ceil(m || 0);
+    // in a panel only one character speaks at a time, so half the time is the Cartesia voice
+    const c = r.ids.filter((id) => cartesiaIds.has(id)).length;
+    voiceMin += r.panel ? (m * c) / 2 : c ? m : 0;
+  }
+  return { n, minutes, faceMin, agentMin, voiceMin };
+}
+
+async function elevenLive() {
+  const key = process.env.ELEVEN_API_KEY;
+  if (!key) return { error: "חסר מפתח" };
+  try {
+    const r = await fetch("https://api.elevenlabs.io/v1/user/subscription", { headers: { "xi-api-key": key } });
+    if (!r.ok) return { error: `ElevenLabs ${r.status}` };
+    const s = await r.json();
+    return {
+      used: s.character_count, quota: s.character_limit, tier: s.tier,
+      reset: s.next_character_count_reset_unix ? new Date(s.next_character_count_reset_unix * 1000).toISOString() : null,
+    };
+  } catch (e) {
+    return { error: String(e.message || e) };
+  }
+}
+
+const level = (pct) => (pct <= 10 ? "red" : pct <= 25 ? "amber" : "green");
+
+export default async (req) => {
+  if (!isAdmin(req)) return fail("wrong password", 401);
+  const q = new URL(req.url).searchParams;
+
+  if (req.method === "POST" && q.get("action") === "snapshot") {
+    const body = await req.json().catch(() => ({}));
+    const id = String(body.id || "");
+    if (!DEFAULTS[id]) return fail("unknown service");
+    const allowed = ["left", "quota", "plan", "price", "renew_day", "overage", "auto_reload"];
+    const s = settings();
+    const saved = (await s.get("billing", { type: "json" })) || {};
+    const next = { ...(saved[id] || {}) };
+    for (const k of allowed) {
+      if (body[k] === undefined || body[k] === "") continue;
+      next[k] = ["plan"].includes(k) ? String(body[k]).slice(0, 40) : typeof body[k] === "boolean" ? body[k] : Number(body[k]);
+      if (typeof next[k] === "number" && !Number.isFinite(next[k])) return fail(`ערך לא תקין: ${k}`);
+    }
+    if (body.left !== undefined && body.left !== "") next.as_of = new Date().toISOString();
+    saved[id] = next;
+    await s.setJSON("billing", saved);
+    return json({ ok: true });
+  }
+
+  const now = new Date();
+  const b = await getBilling();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+  const earliest = [monthStart, b.lemonslice.as_of, b.cartesia.as_of, b.openai.as_of, b.higgsfield.as_of].sort()[0];
+  const all = await (async () => { try { return await characters().list(); } catch { return { blobs: [] }; } })();
+  const chars = await Promise.all(all.blobs.map((x) => characters().get(x.key, { type: "json" })));
+  const cartesiaIds = new Set(chars.filter((c) => c && c.voice_provider === "cartesia").map((c) => c.id));
+  const reports = await readReports(earliest);
+  const month = sum(reports, monthStart, cartesiaIds);
+  const daysIn = (now - new Date(monthStart)) / 86400000;
+  const services = [];
+  const alerts = [];
+
+  // LemonSlice: credits left = snapshot (or full quota after a renewal) minus face minutes since
+  {
+    const d = b.lemonslice;
+    const renewed = lastRenewal(d.renew_day, now).toISOString();
+    const base = d.as_of >= renewed ? { left: d.left, since: d.as_of } : { left: d.quota, since: renewed };
+    const used = sum(reports, base.since, cartesiaIds).faceMin * d.per_face_min;
+    const left = Math.max(0, base.left - used);
+    const pct = (left / d.quota) * 100;
+    const minutes = left / d.per_face_min;
+    services.push({
+      id: "lemonslice", ...pick(d), left: Math.round(left), pct, level: d.overage ? "green" : level(pct),
+      detail: `נשארו בערך ${Math.round(minutes)} דקות של פנים (שיחה עם שתי דמויות שורפת כפול). מתחדש ב-${fmt(nextRenewal(d.renew_day, now))}.`,
+      warn: d.overage ? "" : "חיוב על שימוש עודף כבוי: כשהקרדיטים נגמרים, הפנים לא עולות.",
+      estimated: true, as_of: base.since,
+    });
+    if (!d.overage && pct <= 25) alerts.push({ id: "lemonslice", level: level(pct), text: `LemonSlice: נשארו בערך ${Math.round(minutes)} דקות של פנים` });
+  }
+
+  // ElevenLabs: live
+  {
+    const d = b.elevenlabs;
+    const live = await elevenLive();
+    if (live.error) {
+      services.push({ id: "elevenlabs", ...pick(d), level: "amber", detail: `לא הצלחתי לקרוא את היתרה (${live.error}). בודקים בעמוד החשבון.` });
+    } else {
+      const left = Math.max(0, live.quota - live.used);
+      const pct = (left / live.quota) * 100;
+      services.push({
+        id: "elevenlabs", ...pick(d), quota: live.quota, left, pct, level: level(pct), live: true,
+        detail: `נוצלו ${live.used.toLocaleString("en")} מתוך ${live.quota.toLocaleString("en")}.${live.reset ? ` מתחדש ב-${fmt(new Date(live.reset))}.` : ""}`,
+      });
+      if (pct <= 25) alerts.push({ id: "elevenlabs", level: level(pct), text: `ElevenLabs: נשארו ${Math.round(pct)}% מהקרדיטים` });
+    }
+  }
+
+  // Cartesia: only the cloned Davidi voice uses it
+  {
+    const d = b.cartesia;
+    const renewed = lastRenewal(d.renew_day, now).toISOString();
+    const base = d.as_of >= renewed ? { left: d.left, since: d.as_of } : { left: d.quota, since: renewed };
+    const used = sum(reports, base.since, cartesiaIds).voiceMin * d.per_voice_min;
+    const left = Math.max(0, base.left - used);
+    const pct = (left / d.quota) * 100;
+    services.push({
+      id: "cartesia", ...pick(d), left: Math.round(left), pct, level: level(pct), estimated: true, as_of: base.since,
+      detail: `נשארו בערך ${Math.round(left / d.per_voice_min)} דקות שיחה עם דוידי. מתחדש ב-${fmt(nextRenewal(d.renew_day, now))}.`,
+    });
+    if (pct <= 25) alerts.push({ id: "cartesia", level: level(pct), text: `Cartesia: נשארו ${Math.round(pct)}% מהקרדיטים` });
+  }
+
+  // OpenAI: prepaid with auto reload
+  {
+    const d = b.openai;
+    const used = sum(reports, d.as_of, cartesiaIds).minutes * d.per_min;
+    const left = d.left - used;
+    const lv = d.auto_reload ? (left < 2 ? "amber" : "green") : left < 2 ? "red" : left < 5 ? "amber" : "green";
+    services.push({
+      id: "openai", ...pick(d), left: Math.max(0, +left.toFixed(2)), level: lv, estimated: true, as_of: d.as_of,
+      detail: d.auto_reload ? `טעינה אוטומטית פועלת: ${d.reload_note}. כל עוד הכרטיס תקין, זה לא ייגמר.` : "טעינה אוטומטית כבויה.",
+    });
+    if (lv !== "green") alerts.push({ id: "openai", level: lv, text: `OpenAI: היתרה נמוכה ($${left.toFixed(2)})` });
+  }
+
+  // Higgsfield API: prepaid, spending recorded by hf.mjs
+  {
+    const d = b.higgsfield;
+    const spend = ((await settings().get("hf_spend", { type: "json" })) || []);
+    const used = spend.filter((x) => x.at >= d.as_of).reduce((a, x) => a + x.usd, 0);
+    const monthSpend = spend.filter((x) => x.at >= monthStart).reduce((a, x) => a + x.usd, 0);
+    const left = Math.max(0, d.left - used);
+    const lv = left < 1.6 ? "red" : left < 5 ? "amber" : "green";
+    services.push({
+      id: "higgsfield", ...pick(d), left: +left.toFixed(2), level: lv, estimated: true, as_of: d.as_of, month_spend: +monthSpend.toFixed(2),
+      detail: `תמונה עולה בערך $0.11, סרטון גוף מלא $1.06–1.59. ${left < 1.6 ? "אין מספיק לסרטון אחד." : ""}`,
+    });
+    if (lv !== "green") alerts.push({ id: "higgsfield", level: lv, text: `Higgsfield API: נשארו $${left.toFixed(2)}${left < 1.6 ? ", לא מספיק לסרטון" : ""}` });
+  }
+
+  // LiveKit: free plan, counted in session minutes
+  {
+    const d = b.livekit;
+    const left = Math.max(0, d.quota - month.agentMin);
+    const pct = (left / d.quota) * 100;
+    const krispLeft = Math.max(0, d.krisp_quota - month.agentMin);
+    const lv = Math.min(pct, (krispLeft / d.krisp_quota) * 100);
+    services.push({
+      id: "livekit", ...pick(d), left, pct, level: level(lv), estimated: true,
+      detail: `החודש: ${month.agentMin} דקות שיחה מתוך ${d.quota} בחינם. סינון רעשים (Krisp): נשארו בערך ${krispLeft} מתוך ${d.krisp_quota} דקות. מעבר לזה צריך את תוכנית ${d.next_plan} ($${d.next_price} לחודש).`,
+    });
+    if (lv <= 25) alerts.push({ id: "livekit", level: level(lv), text: `LiveKit: מתקרבים למכסה החינמית (סינון רעשים: ${krispLeft} דקות)` });
+  }
+
+  services.push({ id: "netlify", ...pick(b.netlify), level: "green", detail: "האתר והאחסון בחינם." });
+
+  // Monthly cost: fixed plans plus what goes beyond them, projected to the end of the month
+  const daysTotal = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
+  const factor = daysTotal / Math.max(1, daysIn);
+  const proj = { minutes: month.minutes * factor, faceMin: month.faceMin * factor, agentMin: month.agentMin * factor };
+  const fixed = Object.values(b).reduce((a, d) => a + (Number(d.price) || 0), 0);
+  const lsIncluded = b.lemonslice.quota / b.lemonslice.per_face_min;
+  const lsExtra = Math.max(0, proj.faceMin - lsIncluded) * b.lemonslice.overage_per_min;
+  const openai = proj.minutes * b.openai.per_min;
+  const lk = proj.agentMin > b.livekit.quota ? b.livekit.next_price : 0;
+  const hf = services.find((s) => s.id === "higgsfield").month_spend * factor;
+  const perMinute = b.lemonslice.price / lsIncluded + b.openai.per_min; // rough variable cost of one conversation minute
+
+  return json({
+    now: now.toISOString(),
+    services,
+    alerts,
+    month: {
+      conversations: month.n,
+      minutes: Math.round(month.minutes),
+      face_minutes: Math.round(month.faceMin),
+      projected_minutes: Math.round(proj.minutes),
+      fixed,
+      extra: { lemonslice: +lsExtra.toFixed(2), openai: +openai.toFixed(2), livekit: lk, higgsfield: +hf.toFixed(2) },
+      total: +(fixed + lsExtra + openai + lk + hf).toFixed(2),
+      per_minute: +perMinute.toFixed(2),
+      lemonslice_included_minutes: Math.round(lsIncluded),
+    },
+  });
+};
+
+function pick(d) {
+  return { name: d.name, plan: d.plan, price: d.price, quota: d.quota, unit: d.unit, url: d.url, renew_day: d.renew_day, overage: d.overage, auto_reload: d.auto_reload };
+}
+function fmt(d) {
+  return `${d.getUTCDate()}.${d.getUTCMonth() + 1}`;
+}

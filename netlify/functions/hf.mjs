@@ -4,6 +4,7 @@
 //   GET  ?action=file&url=<result url>    -> the file itself (for the AI portrait preview)
 // Keys (Netlify env): HF_API_KEY_ID, HF_API_KEY_SECRET
 import { fail, isAdmin, json } from "./_lib.mjs";
+import { addHiggsfieldSpend } from "./usage.mjs";
 
 const API = "https://api.higgsfield.ai";
 // Only the models the character pipeline uses.
@@ -44,6 +45,11 @@ export default async (req) => {
     const r = await fetch(`${API}/${model}`, { method: "POST", headers: auth, body: JSON.stringify(input || {}) });
     const text = await r.text();
     if (!r.ok) return fail(`Higgsfield ${r.status}: ${text.slice(0, 300)}`, 502);
+    // record what it cost, for the credits screen (Higgsfield's own estimate for the same input)
+    try {
+      const e = await fetch(`${API}/estimate/${model}`, { method: "POST", headers: auth, body: JSON.stringify(input || {}) });
+      if (e.ok) await addHiggsfieldSpend((await e.json()).usd, model.split("/").slice(-2).join(" "));
+    } catch (_) {}
     return new Response(text, { headers: { "content-type": "application/json" } });
   } catch (e) {
     return fail(String(e.message || e), 500);
