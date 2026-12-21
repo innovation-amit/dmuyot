@@ -6,6 +6,7 @@
 //   POST clone   multipart form: name + sample files -> new ElevenLabs voice
 //   POST transcribe multipart file -> {text} (ElevenLabs speech-to-text, Hebrew)
 //   POST tts     {voice_id, text, stability, similarity_boost} -> mp3 sample with those voice settings
+import { DEFAULT_TIMELINE } from "./_timeline.mjs";
 import { characters, fail, images, isAdmin, json, listAll, settings, slug } from "./_lib.mjs";
 
 const EL = "https://api.elevenlabs.io";
@@ -20,6 +21,7 @@ export default async (req) => {
     if (action === "list") return json(await listAll());
     if (action === "voices") return voices();
     if (action === "pronunciations") return json((await settings().get("pronunciations", { type: "json" })) || {});
+    if (action === "timeline") return json(await getTimeline());
     if (req.method !== "POST") return fail("POST only", 405);
     if (action === "save") return save(await req.formData());
     if (action === "delete") return remove(await req.json());
@@ -27,6 +29,7 @@ export default async (req) => {
     if (action === "tts") return tts(await req.json());
     if (action === "transcribe") return transcribe(await req.formData());
     if (action === "save_pronunciations") return savePronunciations(await req.json());
+    if (action === "save_timeline") return saveTimeline(await req.json());
     if (action === "isolate") return isolate(await req.formData());
     if (action === "cartesia_clone") return cartesiaClone(await req.formData());
     if (action === "cartesia_tts") return cartesiaTts(await req.json());
@@ -90,6 +93,7 @@ async function save(form) {
     },
     setting: field("setting"),
     appearance: field("appearance"),
+    lived_until: field("lived_until"),
     framing: FRAMINGS.includes(field("framing")) ? field("framing") : existing?.framing || "bust",
     updated_at: new Date().toISOString(),
   };
@@ -152,6 +156,23 @@ async function savePronunciations({ words } = {}) {
   }
   await settings().setJSON("pronunciations", clean);
   return json({ ok: true, count: Object.keys(clean).length });
+}
+
+// GET timeline -> {text, updated_at}: the history every character knows (edited in the admin)
+export async function getTimeline() {
+  const t = await settings().get("timeline", { type: "json" });
+  return t?.text ? t : { text: DEFAULT_TIMELINE, updated_at: null, default: true };
+}
+
+// POST save_timeline {text}: one event per line, "year | what happened"
+async function saveTimeline({ text } = {}) {
+  const lines = String(text || "").split("\n").map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return fail("ציר הזמן ריק. אם רוצים לחזור לגרסה הראשונה, צריך להדביק אותה מחדש");
+  const bad = lines.find((l) => !/^[^|]*\d[^|]*\|.+/.test(l));
+  if (bad) return fail(`השורה "${bad.slice(0, 60)}" לא בצורה הנכונה. צריך: שנה | מה קרה (לפני הספירה: 586 לפנה״ס | ...)`);
+  if (lines.join("\n").length > 40000) return fail("ציר הזמן ארוך מדי (יותר מ-40,000 תווים)");
+  await settings().setJSON("timeline", { text: lines.join("\n"), updated_at: new Date().toISOString() });
+  return json({ ok: true, count: lines.length });
 }
 
 // POST isolate multipart {audio} -> the same speech with background noise removed (ElevenLabs Voice Isolator)
