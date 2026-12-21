@@ -142,7 +142,7 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <div class="bar" style="margin-top:8px"><button type="button" class="sec" id="play">השמעת דוגמה</button></div>
 <div id="verifyBox" class="notice" hidden><b>הקול עוד לא אומת.</b> בעל הקול צריך לקרוא בקול משפט קצר (בערך 15 שניות), רק הוא יכול.<div class="bar" style="margin-top:8px"><a id="verifyLink" class="sec-link" target="_blank" rel="noopener">פתיחת האימות</a><button type="button" class="sec" id="verifyRecheck">אימתתי, לבדוק שוב</button></div></div>
 <details id="recBox">
-<summary>הקלטת הקול של האדם עצמו (בהסכמתו)</summary>
+<summary>שיבוט קול של אדם אמיתי (הקלטה או קובץ)</summary>
 <p class="hint">האדם עצמו קורא בקול את הטקסט, בערך דקה, בחדר שקט וקרוב למיקרופון. ההקלטה נשמרת כתיעוד ההסכמה שלו, והקול של הדמות נוצר ממנה.</p>
 <div id="recText" class="rectext"></div>
 <div class="bar"><button type="button" id="recBtn">התחלת הקלטה</button><span id="recTime" class="hint"></span></div>
@@ -171,13 +171,7 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <input type="text" id="vs_text" value="שלום, נעים מאוד. על מה תרצו לדבר היום?">
 <div class="bar" style="margin-top:8px"><button type="button" class="sec" id="vsPlay">השמעה עם ההגדרות האלה</button><button type="button" class="sec" id="vsReset">חזרה לברירת מחדל</button></div>
 </details>
-<details>
-<summary>שיבוט קול מהקלטה</summary>
-<p class="hint">2 עד 3 דקות של דיבור נקי, רק בהסכמת האדם</p>
-<label for="cloneName">שם הקול</label><input type="text" id="cloneName">
-<label for="cloneFiles">קבצי קול</label><input type="file" id="cloneFiles" accept="audio/*" multiple>
-<div class="bar"><button type="button" id="clone">שיבוט</button></div>
-</details>
+
 
 
 <h2 class="step"><span>3</span> מה הדמות יודעת</h2>
@@ -379,30 +373,6 @@ $('play').addEventListener('click',async()=>{
   const a=$('audio');a.src=v.preview_url;a.play().catch(()=>{});
 });
 
-$('clone').addEventListener('click',async()=>{
-  const name=$('cloneName').value.trim(),files=$('cloneFiles').files;
-  if(!name||!files.length){msg('צריך שם וקובץ קול','err');return;}
-  const fd=new FormData();fd.append('name',name);
-  const total=[...files].reduce((a,f)=>a+f.size,0);
-  if(total<=5*1024*1024){for(const f of files)fd.append('files',f);}
-  else{
-    // Too big to send: keep the first 2.5 minutes of speech as a compact WAV (enough for cloning).
-    msg('מכין את ההקלטה...');const RATE=16000,MAXS=150*RATE,chunks=[];let n=0;
-    for(const f of files){if(n>=MAXS)break;try{const buf=await new OfflineAudioContext(1,1,RATE).decodeAudioData(await f.arrayBuffer());
-      const len=Math.min(Math.ceil(buf.duration*RATE),MAXS-n),off=new OfflineAudioContext(1,len,RATE),src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start();
-      const m=(await off.startRendering()).getChannelData(0);chunks.push(m);n+=m.length;}catch(e){}}
-    if(!n){msg('לא הצלחתי לקרוא את קבצי הקול','err');return;}
-    const all=new Float32Array(n);let o=0;for(const c of chunks){all.set(c,o);o+=c.length;}
-    fd.append('files',wav(all,RATE),'voice.wav');
-  }
-  $('clone').disabled=true;msg('משבט קול...');
-  try{
-    const r=await api('clone',{method:'POST',body:fd});
-    await loadVoices(r.voice_id);
-    msg(r.requires_verification?'הקול נוצר. עכשיו בעל הקול צריך לאמת אותו (למטה)':'הקול נוצר ונבחר','ok');
-  }catch(e){msg(/blocked_voice|voice_access_denied/.test(e.message)?'ElevenLabs חסמו את השיבוט: הקול מזוהה כקול של איש ציבור. בינתיים אפשר לבחור קול מהרשימה':e.message,'err');}
-  $('clone').disabled=false;
-});
 
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();
