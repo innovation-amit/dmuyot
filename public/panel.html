@@ -36,20 +36,20 @@ input[type=text]{width:100%;font:inherit;padding:10px 12px;border:1.5px solid va
 .hint{color:var(--mute);font-size:14px;margin:4px 0 0}
 .go{margin-top:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .ai{text-align:center;opacity:.7;font-size:11.5px;margin:0 auto 6px}
-.stages{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:900px;margin:0 auto}
+.stages{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:min(900px,calc((100vh - 330px) * 1.24 + 16px));margin:0 auto}
 .stage{position:relative;aspect-ratio:756/1220;width:100%;background:var(--soft);border:2px solid var(--line);border-radius:8px;overflow:hidden;display:grid;place-items:center;transition:border-color .2s,box-shadow .2s}
 .stage.speaking{border-color:var(--navy);box-shadow:0 0 0 3px var(--lime)}
 .stage img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;position:absolute;inset:0;opacity:.85}
 .stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--soft);display:none}
 .stage .nm{position:absolute;bottom:0;inset-inline:0;background:rgba(20,54,94,.85);color:#fff;font-weight:800;text-align:center;padding:6px 8px;z-index:2}
-.heard{max-width:720px;margin:14px auto 6px;font-size:15px;opacity:.75}
+.heard{max-width:900px;margin:18px auto 8px;font-size:15px;opacity:.75}
 .heard span{font-weight:700}
-.cap{max-width:720px;margin:0 auto;border:2px solid var(--navy);border-radius:8px;padding:10px 14px;font-size:19px;min-height:3.2em;visibility:hidden}
+.cap{position:relative;z-index:5;clear:both;max-width:900px;margin:18px auto 0;background:#fff;border:2px solid var(--navy);border-radius:8px;padding:14px 20px;font-size:20px;line-height:1.6;min-height:calc(2 * 1.6em + 28px);visibility:hidden}
 .cap b{margin-inline-end:6px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
 #status{text-align:center;color:var(--mute);min-height:1.5em;margin-top:10px}
 .unmute{background:var(--navy)}
-@media (max-width:560px){.stages{gap:8px}}
+@media (max-width:560px){.stages{gap:8px;max-width:100%}.cap{font-size:18px}}
 </style>
 </head>
 <body>
