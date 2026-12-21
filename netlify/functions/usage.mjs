@@ -38,7 +38,10 @@ const DEFAULTS = {
     name: "LiveKit (חדר השיחה והשרת)", plan: "Build (חינם)", price: 0, quota: 1000, unit: "דקות",
     krisp_quota: 100, used_agent: 59, used_krisp: 63, as_of: "2026-12-21T14:40:00Z", next_plan: "Ship", next_price: 50, url: "https://cloud.livekit.io/projects/p_288uq052600/settings/billing",
   },
-  netlify: { name: "Netlify (האתר)", plan: "Free", price: 0, unit: "", url: "https://app.netlify.com/projects/dmuyot" },
+  netlify: {
+    name: "Netlify (האתר)", plan: "Personal", price: 9, quota: 1000, unit: "קרדיטים", left: 370, as_of: "2026-12-21T15:00:00Z",
+    renew_day: 20, per_deploy: 15, url: "https://app.netlify.com/teams/lital-zelivansky/billing/general",
+  },
 };
 
 export async function getBilling() {
@@ -253,7 +256,18 @@ export default async (req) => {
     if (pct <= 25) alerts.push({ id: "livekit", level: level(pct), text: `LiveKit: נשארו בערך ${krispLeft} דקות של סינון רעשים החודש` });
   }
 
-  services.push({ id: "netlify", ...pick(b.netlify), level: "green", detail: "האתר והאחסון בחינם." });
+  // Netlify: almost all credits go on publishing new versions of the site (15 each); visitors cost very little
+  {
+    const d = b.netlify;
+    const renewed = lastRenewal(d.renew_day, now).toISOString();
+    const left = d.as_of >= renewed ? d.left : d.quota;
+    const pct = (left / d.quota) * 100;
+    services.push({
+      id: "netlify", ...pick(d), left, pct, level: level(pct), estimated: true, as_of: d.as_of >= renewed ? d.as_of : renewed,
+      detail: `כל עדכון של האתר עולה ${d.per_deploy} קרדיטים (נשארו בערך ${Math.floor(left / d.per_deploy)} עדכונים). כניסות של משתמשים כמעט לא עולות. מתחדש ב-${fmt(nextRenewal(d.renew_day, now))}. טעינה אוטומטית כבויה: אם זה נגמר, האתר עלול להיעצר.`,
+    });
+    if (pct <= 25) alerts.push({ id: "netlify", level: level(pct), text: `Netlify: נשארו ${Math.round(left)} קרדיטים (בערך ${Math.floor(left / d.per_deploy)} עדכוני אתר)` });
+  }
 
   // Monthly cost: fixed plans plus what goes beyond them, projected to the end of the month
   const daysTotal = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
