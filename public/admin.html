@@ -357,11 +357,7 @@ async function loadCredits(){
   const costs=`<div class="costs"><b>עלות חודשית (צפי לסוף החודש)</b>
 <p class="hint">החודש עד עכשיו: ${m.conversations} שיחות, ${m.minutes} דקות (${m.face_minutes} דקות של פנים). בקצב הזה: כ-${m.projected_minutes} דקות עד סוף החודש.</p>
 <table>
-<tr><td>מנויים קבועים (LemonSlice, ElevenLabs, Netlify, Cartesia)</td><td>${money(m.fixed)}</td></tr>
-<tr><td>OpenAI (לפי דקות שיחה)</td><td>${money(m.extra.openai)}</td></tr>
-<tr><td>Higgsfield (תמונות וסרטונים)</td><td>${money(m.extra.higgsfield)}</td></tr>
-<tr><td>LemonSlice מעבר ל-${m.lemonslice_included_minutes} הדקות שבמנוי</td><td>${money(m.extra.lemonslice)}</td></tr>
-<tr><td>LiveKit (תוכנית Ship, כשעוברים 100 דקות סינון רעשים בחודש)</td><td>${money(m.extra.livekit)}</td></tr>
+${(m.lines||[]).map(l=>`<tr><td>${esc(l.label)}</td><td>${money(l.usd)}</td></tr>`).join('')}
 <tr class="total"><td>סה״כ צפוי לחודש</td><td>${money(m.total)}</td></tr>
 </table>
 <p class="hint" style="margin-top:8px">כל דקת שיחה נוספת עולה בערך ${money(m.per_minute)} (פנים + מוח). שיחה עם שתי דמויות עולה כמעט כפול.</p></div>`;
