@@ -141,6 +141,9 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <p class="hint">האדם עצמו קורא בקול את הטקסט, בערך דקה, בחדר שקט וקרוב למיקרופון. ההקלטה נשמרת כתיעוד ההסכמה שלו, והקול של הדמות נוצר ממנה.</p>
 <div id="recText" class="rectext"></div>
 <div class="bar"><button type="button" id="recBtn">התחלת הקלטה</button><span id="recTime" class="hint"></span></div>
+<p class="hint" style="margin-top:12px">או להעלות קובץ קול או וידאו של האדם (לפחות 20 שניות של דיבור נקי, בלי מוזיקה ובלי אנשים אחרים)</p>
+<input type="file" id="recFile" accept="audio/*,video/*">
+<label class="check" id="recConsentWrap" hidden><input type="checkbox" id="recConsent"> לאדם שבהקלטה יש הסכמה מתועדת לשיבוט הקול שלו לדמות הזו</label>
 <audio id="recPreview" controls hidden style="width:100%;margin-top:8px"></audio>
 <div class="bar"><button type="button" id="recUse" hidden>יצירת הקול מההקלטה</button></div>
 </details>
@@ -453,13 +456,15 @@ function renderRecText(){
 }
 $('name').addEventListener('input',renderRecText);
 let rec=null,recChunks=[],recBlob=null,recT0=0,recTimer=null;
-function resetRec(){if(rec&&rec.state==='recording')rec.stop();rec=null;recBlob=null;clearInterval(recTimer);$('recBtn').textContent='התחלת הקלטה';$('recTime').textContent='';$('recPreview').hidden=true;$('recUse').hidden=true;}
+let recSource='mic';
+function resetRec(){if(rec&&rec.state==='recording')rec.stop();rec=null;recBlob=null;recSource='mic';$('recFile').value='';$('recConsent').checked=false;$('recConsentWrap').hidden=true;clearInterval(recTimer);$('recBtn').textContent='התחלת הקלטה';$('recTime').textContent='';$('recPreview').hidden=true;$('recUse').hidden=true;}
 $('recBtn').addEventListener('click',async()=>{
   if(rec&&rec.state==='recording'){rec.stop();return;}
   if(!sel){msg('קודם לשמור את הדמות, ואז להקליט','err');return;}
   let stream;
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}});}
   catch(e){msg('צריך לאשר גישה למיקרופון','err');return;}
+  recSource='mic';$('recFile').value='';$('recConsentWrap').hidden=true;
   recChunks=[];rec=new MediaRecorder(stream);
   rec.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data);};
   rec.onstop=async()=>{
@@ -476,11 +481,28 @@ $('recBtn').addEventListener('click',async()=>{
   rec.start(1000);recT0=Date.now();$('recBtn').textContent='סיום הקלטה';$('recPreview').hidden=true;$('recUse').hidden=true;
   recTimer=setInterval(()=>{const s=Math.round((Date.now()-recT0)/1000);$('recTime').textContent=' '+s+' שניות';if(s>=90)rec.stop();},500);
 });
+// an uploaded audio or video file: the speech is taken out in the browser as a clean mono WAV (up to 60 seconds)
+$('recFile').addEventListener('change',async()=>{
+  const f=$('recFile').files[0];if(!f)return;
+  if(!sel){msg('קודם לשמור את הדמות, ואז להעלות','err');$('recFile').value='';return;}
+  msg('מכין את הקובץ...');
+  try{
+    const ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});
+    const buf=await ctx.decodeAudioData(await f.arrayBuffer());ctx.close();
+    if(buf.duration<20){msg('הקובץ קצר מדי. צריך לפחות 20 שניות של דיבור','err');return;}
+    const data=buf.getChannelData(0),start=buf.duration>70?Math.floor(buf.sampleRate*2):0;
+    recBlob=wav(data.subarray(start,start+buf.sampleRate*60),buf.sampleRate);recSource='upload';
+    $('recPreview').src=URL.createObjectURL(recBlob);$('recPreview').hidden=false;
+    $('recConsentWrap').hidden=false;$('recUse').hidden=false;
+    msg('כדאי להאזין רגע. אם רק האדם עצמו מדבר שם, לסמן את ההסכמה וללחוץ "יצירת הקול מההקלטה"','ok');
+  }catch(e){msg('לא הצלחתי לקרוא את הקובץ. אפשר לנסות קובץ mp3, wav או mp4','err');}
+});
 $('recUse').addEventListener('click',async()=>{
   if(!recBlob||!sel)return;
+  if(recSource==='upload'&&!$('recConsent').checked){msg('צריך לסמן שיש לאדם הסכמה מתועדת לשיבוט הקול','err');return;}
   $('recUse').disabled=true;msg('יוצר את הקול... (כחצי דקה)');
   try{
-    const fd=new FormData();fd.append('id',sel.id);fd.append('clip',recBlob,'consent.wav');
+    const fd=new FormData();fd.append('id',sel.id);fd.append('clip',recBlob,recSource==='upload'?'upload.wav':'consent.wav');fd.append('source',recSource);
     await api('cartesia_clone',{method:'POST',body:fd});
     all=await api('list');edit(all.find(x=>x.id===sel.id));
     msg('הקול נוצר והדמות מדברת עכשיו בקול שלו. אפשר ללחוץ "השמעת דוגמה"','ok');
