@@ -6,7 +6,7 @@
 //   POST clone   multipart form: name + sample files -> new ElevenLabs voice
 //   POST transcribe multipart file -> {text} (ElevenLabs speech-to-text, Hebrew)
 //   POST tts     {voice_id, text, stability, similarity_boost} -> mp3 sample with those voice settings
-import { DEFAULT_TIMELINE } from "./_timeline.mjs";
+import { DEFAULT_TIMELINE, DEFAULT_SEARCH_DOMAINS } from "./_timeline.mjs";
 import { characters, fail, images, isAdmin, json, listAll, settings, slug } from "./_lib.mjs";
 
 const EL = "https://api.elevenlabs.io";
@@ -22,6 +22,7 @@ export default async (req) => {
     if (action === "voices") return voices();
     if (action === "pronunciations") return json((await settings().get("pronunciations", { type: "json" })) || {});
     if (action === "timeline") return json(await getTimeline());
+    if (action === "search_domains") return json({ domains: await getSearchDomains() });
     if (req.method !== "POST") return fail("POST only", 405);
     if (action === "save") return save(await req.formData());
     if (action === "delete") return remove(await req.json());
@@ -30,6 +31,9 @@ export default async (req) => {
     if (action === "transcribe") return transcribe(await req.formData());
     if (action === "save_pronunciations") return savePronunciations(await req.json());
     if (action === "save_timeline") return saveTimeline(await req.json());
+    if (action === "save_search_domains") return saveSearchDomains(await req.json());
+    if (action === "add_lesson") return addLesson(await req.json());
+    if (action === "delete_lesson") return deleteLesson(await req.json());
     if (action === "isolate") return isolate(await req.formData());
     if (action === "cartesia_clone") return cartesiaClone(await req.formData());
     if (action === "cartesia_tts") return cartesiaTts(await req.json());
@@ -94,6 +98,7 @@ async function save(form) {
     setting: field("setting"),
     appearance: field("appearance"),
     lived_until: field("lived_until"),
+    web_search: field("web_search") === "true",
     framing: FRAMINGS.includes(field("framing")) ? field("framing") : existing?.framing || "bust",
     updated_at: new Date().toISOString(),
   };
@@ -173,6 +178,47 @@ async function saveTimeline({ text } = {}) {
   if (lines.join("\n").length > 40000) return fail("ציר הזמן ארוך מדי (יותר מ-40,000 תווים)");
   await settings().setJSON("timeline", { text: lines.join("\n"), updated_at: new Date().toISOString() });
   return json({ ok: true, count: lines.length });
+}
+
+// sites a character may search when "can search the web" is ticked (one list for all characters)
+export async function getSearchDomains() {
+  const d = await settings().get("search_domains", { type: "json" });
+  return Array.isArray(d) && d.length ? d : DEFAULT_SEARCH_DOMAINS;
+}
+
+async function saveSearchDomains({ domains } = {}) {
+  const clean = [...new Set((domains || []).map((d) => String(d).trim().toLowerCase()
+    .replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "")).filter(Boolean))];
+  const bad = clean.find((d) => !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d));
+  if (bad) return fail(`"${bad}" לא נראה כמו כתובת אתר. צריך לכתוב למשל: amit.org.il`);
+  if (!clean.length) return fail("צריך לפחות אתר אחד");
+  if (clean.length > 100) return fail("אפשר עד 100 אתרים");
+  await settings().setJSON("search_domains", clean);
+  return json({ ok: true, count: clean.length });
+}
+
+// POST add_lesson {id, text}: feedback the character keeps and follows from its next conversation
+async function addLesson({ id, text } = {}) {
+  const t = String(text || "").trim();
+  if (!t) return fail("צריך לכתוב מה הדמות צריכה לעשות אחרת");
+  if (t.length > 600) return fail("הפידבק ארוך מדי. עד 600 תווים, משפט או שניים");
+  const store = characters();
+  const c = id && (await store.get(id, { type: "json" }));
+  if (!c) return fail("לא נמצאה דמות. צריך לבחור דמות ששמורה כבר");
+  const lessons = Array.isArray(c.lessons) ? c.lessons : [];
+  if (lessons.length >= 60) return fail("יש כבר 60 פידבקים. כדאי למחוק ישנים שכבר לא צריך, או לחבר כמה לאחד");
+  lessons.push({ text: t, at: new Date().toISOString() });
+  await store.setJSON(id, { ...c, lessons });
+  return json({ ok: true, lessons });
+}
+
+async function deleteLesson({ id, index } = {}) {
+  const store = characters();
+  const c = id && (await store.get(id, { type: "json" }));
+  if (!c) return fail("לא נמצאה דמות");
+  const lessons = (Array.isArray(c.lessons) ? c.lessons : []).filter((_, i) => i !== Number(index));
+  await store.setJSON(id, { ...c, lessons });
+  return json({ ok: true, lessons });
 }
 
 // POST isolate multipart {audio} -> the same speech with background noise removed (ElevenLabs Voice Isolator)

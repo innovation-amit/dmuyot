@@ -1,6 +1,6 @@
 // GET /api/character?id=<id> : the full config, for the LiveKit agent only (x-agent-key header).
 import { characters, fail, isAgent, json, settings } from "./_lib.mjs";
-import { DEFAULT_TIMELINE } from "./_timeline.mjs";
+import { DEFAULT_TIMELINE, DEFAULT_SEARCH_DOMAINS } from "./_timeline.mjs";
 
 export default async (req) => {
   if (!isAgent(req)) return fail("forbidden", 403);
@@ -12,8 +12,11 @@ export default async (req) => {
   const pronunciations = (await settings().get("pronunciations", { type: "json" })) || {};
   // the shared history timeline (edited in the admin); each character splits it by lived_until
   const timeline = (await settings().get("timeline", { type: "json" }))?.text || DEFAULT_TIMELINE;
+  const sd = await settings().get("search_domains", { type: "json" });
+  const search_domains = Array.isArray(sd) && sd.length ? sd : DEFAULT_SEARCH_DOMAINS;
   return json({
     ...c,
+    search_domains,
     pronunciations,
     timeline,
     image_url: c.imageVersion ? `${site}/api/image?id=${encodeURIComponent(c.id)}&v=${c.imageVersion}` : null,
