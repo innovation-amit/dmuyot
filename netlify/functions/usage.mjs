@@ -36,7 +36,7 @@ const DEFAULTS = {
   },
   livekit: {
     name: "LiveKit (חדר השיחה והשרת)", plan: "Build (חינם)", price: 0, quota: 1000, unit: "דקות",
-    krisp_quota: 100, next_plan: "Ship", next_price: 50, url: "https://cloud.livekit.io/projects/p_288uq052600/settings/billing",
+    krisp_quota: 100, used_agent: 59, used_krisp: 63, as_of: "2026-12-21T14:40:00Z", next_plan: "Ship", next_price: 50, url: "https://cloud.livekit.io/projects/p_288uq052600/settings/billing",
   },
   netlify: { name: "Netlify (האתר)", plan: "Free", price: 0, unit: "", url: "https://app.netlify.com/projects/dmuyot" },
 };
@@ -122,10 +122,15 @@ export default async (req) => {
   const q = new URL(req.url).searchParams;
 
   if (req.method === "POST" && q.get("action") === "snapshot") {
-    const body = await req.json().catch(() => ({}));
+    let body = await req.json().catch(() => ({}));
     const id = String(body.id || "");
     if (!DEFAULTS[id]) return fail("unknown service");
-    const allowed = ["left", "quota", "plan", "price", "renew_day", "overage", "auto_reload"];
+    if (id === "livekit" && body.left !== undefined && body.left !== "") {
+      // for LiveKit the admin copies the Krisp minutes used ("Krisp background minutes")
+      body = { ...body, used_krisp: body.left };
+      delete body.left;
+    }
+    const allowed = ["used_krisp", "used_agent", "left", "quota", "plan", "price", "renew_day", "overage", "auto_reload"];
     const s = settings();
     const saved = (await s.get("billing", { type: "json" })) || {};
     const next = { ...(saved[id] || {}) };
@@ -134,7 +139,7 @@ export default async (req) => {
       next[k] = ["plan"].includes(k) ? String(body[k]).slice(0, 40) : typeof body[k] === "boolean" ? body[k] : Number(body[k]);
       if (typeof next[k] === "number" && !Number.isFinite(next[k])) return fail(`ערך לא תקין: ${k}`);
     }
-    if (body.left !== undefined && body.left !== "") next.as_of = new Date().toISOString();
+    if (["left", "used_krisp", "used_agent"].some((k) => body[k] !== undefined && body[k] !== "")) next.as_of = new Date().toISOString();
     saved[id] = next;
     await s.setJSON("billing", saved);
     return json({ ok: true });
@@ -234,15 +239,18 @@ export default async (req) => {
   // LiveKit: free plan, counted in session minutes
   {
     const d = b.livekit;
-    const left = Math.max(0, d.quota - month.agentMin);
-    const pct = (left / d.quota) * 100;
-    const krispLeft = Math.max(0, d.krisp_quota - month.agentMin);
-    const lv = Math.min(pct, (krispLeft / d.krisp_quota) * 100);
+    // the free plan's minutes reset on the 1st; the snapshot counts only if it is from this month
+    const snap = d.as_of >= monthStart ? d : { used_agent: 0, used_krisp: 0, as_of: monthStart };
+    const since = sum(reports, snap.as_of, cartesiaIds).agentMin;
+    const agentUsed = snap.used_agent + since, krispUsed = snap.used_krisp + since;
+    const left = Math.max(0, d.quota - agentUsed);
+    const krispLeft = Math.max(0, d.krisp_quota - krispUsed);
+    const pct = Math.min((left / d.quota) * 100, (krispLeft / d.krisp_quota) * 100);
     services.push({
-      id: "livekit", ...pick(d), left, pct, level: level(lv), estimated: true,
-      detail: `החודש: ${month.agentMin} דקות שיחה מתוך ${d.quota} בחינם. סינון רעשים (Krisp): נשארו בערך ${krispLeft} מתוך ${d.krisp_quota} דקות. מעבר לזה צריך את תוכנית ${d.next_plan} ($${d.next_price} לחודש).`,
+      id: "livekit", ...pick(d), quota: d.krisp_quota, unit: "דקות סינון רעשים", left: krispLeft, pct, level: level(pct), estimated: true, as_of: snap.as_of,
+      detail: `החודש: בערך ${agentUsed} מתוך ${d.quota} דקות שיחה בחינם, ו-${krispUsed} מתוך ${d.krisp_quota} דקות סינון רעשים (Krisp). סינון הרעשים ייגמר ראשון. מעבר למכסה צריך את תוכנית ${d.next_plan} ($${d.next_price} לחודש). מתאפס ב-1 לחודש.`,
     });
-    if (lv <= 25) alerts.push({ id: "livekit", level: level(lv), text: `LiveKit: מתקרבים למכסה החינמית (סינון רעשים: ${krispLeft} דקות)` });
+    if (pct <= 25) alerts.push({ id: "livekit", level: level(pct), text: `LiveKit: נשארו בערך ${krispLeft} דקות של סינון רעשים החודש` });
   }
 
   services.push({ id: "netlify", ...pick(b.netlify), level: "green", detail: "האתר והאחסון בחינם." });
@@ -255,7 +263,7 @@ export default async (req) => {
   const lsIncluded = b.lemonslice.quota / b.lemonslice.per_face_min;
   const lsExtra = Math.max(0, proj.faceMin - lsIncluded) * b.lemonslice.overage_per_min;
   const openai = proj.minutes * b.openai.per_min;
-  const lk = proj.agentMin > b.livekit.quota ? b.livekit.next_price : 0;
+  const lk = proj.agentMin > b.livekit.krisp_quota ? b.livekit.next_price : 0;
   const hf = services.find((s) => s.id === "higgsfield").month_spend * factor;
   const perMinute = b.lemonslice.price / lsIncluded + b.openai.per_min; // rough variable cost of one conversation minute
 
