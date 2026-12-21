@@ -48,6 +48,17 @@ const DEFAULTS = {
   },
 };
 
+// What was actually charged so far, from each service's invoices (checked 21.12.2026).
+// The subscriptions here are also the first month of the running cost.
+const SPENT = [
+  { date: "2026-12-20", what: "LemonSlice: מנוי Creator, חודש ראשון", usd: 40 },
+  { date: "2026-12-20", what: "ElevenLabs: מנוי Creator, חודש ראשון (בהנחה)", usd: 11 },
+  { date: "2026-12-20", what: "Netlify: מנוי Personal", usd: 9 },
+  { date: "2026-12-20", what: "Higgsfield API: טעינת יתרה (תמונות וסרטוני גוף מלא)", usd: 15 },
+  { date: "2026-12-21", what: "Cartesia: מנוי Pro (הקול של דוידי)", usd: 5 },
+  { date: "2026-12-21", what: "OpenAI: שתי טעינות של $5", usd: 10.01 },
+];
+
 export async function getBilling() {
   const saved = (await settings().get("billing", { type: "json" })) || {};
   const out = {};
@@ -290,8 +301,11 @@ export default async (req) => {
   const hf = services.find((s) => s.id === "higgsfield").month_spend * factor;
   const perMinute = b.lemonslice.price / lsIncluded + b.openai.per_min; // rough variable cost of one conversation minute
 
+  const extraSpent = (await settings().get("spent_extra", { type: "json" })) || [];
+  const spent = [...SPENT, ...extraSpent];
   return json({
     now: now.toISOString(),
+    spent: { items: spent, total: +spent.reduce((a, x) => a + (Number(x.usd) || 0), 0).toFixed(2) },
     services,
     alerts,
     month: {
