@@ -188,6 +188,21 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <label for="lived_until">עד איזו שנה חי (רק לדמות היסטורית)</label>
 <p class="hint">הדמות זוכרת את מה שקרה עד השנה הזאת כחוויה אישית, ומה שקרה אחריה היא מכירה כמי שלמד על זה. לדמות בת ימינו משאירים ריק. לפני הספירה כותבים למשל: 1273 לפנה״ס</p>
 <input type="text" id="lived_until" name="lived_until" placeholder="למשל: 1973">
+<div class="check" style="margin-top:14px"><input type="checkbox" id="web_search"><label for="web_search" style="margin:0">אם הדמות לא יודעת משהו, היא יכולה לחפש באינטרנט</label></div>
+<p class="hint">היא תחפש רק באתרים שברשימה למטה, ותגיד "רגע, אני בודק" בזמן החיפוש (כמה שניות). מתאים בעיקר לדמויות של ימינו. לדמות היסטורית עדיף להשאיר כבוי.</p>
+<details id="sdBox">
+<summary>אתרים שמותר לחפש בהם (לכל הדמויות)</summary>
+<p class="hint">אתר בכל שורה, בלי https, למשל amit.org.il. כולל את כל תתי-האתרים שלו (gov.il כולל גם את knesset.gov.il).</p>
+<textarea id="sdText" rows="8" dir="ltr"></textarea>
+<div class="bar"><button type="button" class="sec" id="sdSave">שמירת רשימת האתרים</button></div>
+</details>
+<details id="lessonsBox">
+<summary>מה הדמות למדה מפידבקים (<span id="lessonsCount">0</span>)</summary>
+<p class="hint">כל פידבק שנותנים לדמות נשמר כאן, והיא פועלת לפיו מהשיחה הבאה. אפשר להוסיף פידבק גם תוך כדי בדיקת הדמות. פידבק שכבר לא מתאים, מוחקים.</p>
+<ul id="lessonsList" class="sources"></ul>
+<textarea id="lessonText" rows="2" dir="rtl" placeholder="למשל: כשתלמיד מספר שקשה לו, קודם להגיד שזה מובן ולשאול מה קרה, ורק אחר כך לתת עצה"></textarea>
+<div class="bar"><button type="button" class="sec" id="lessonAdd">הוספת פידבק</button></div>
+</details>
 <details id="tlBox">
 <summary>ידע משותף לכל הדמויות: ציר זמן של ההיסטוריה היהודית</summary>
 <p class="hint">כל הדמויות יודעות את מה שכתוב כאן. שורה לכל אירוע, בצורה: שנה | מה קרה. לפני הספירה: 586 לפנה״ס | ... . אפשר להוסיף, למחוק ולתקן, והשינוי נכנס לתוקף מהשיחה הבאה של כל דמות.</p>
@@ -240,6 +255,12 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <div class="th"><b id="testTitle">בדיקה</b><button type="button" class="sec" id="testRe">שיחה חדשה</button><button type="button" class="sec" id="testX">סגירה</button></div>
 <p class="tip">מדברים עם הדמות כאן. משהו לא עובד? משנים בטופס, לוחצים שמירה ואז "שיחה חדשה". הדמות לא מופיעה באתר עד שמסמנים "מופיע באתר הדמויות".</p>
 <iframe id="testFrame" allow="microphone; autoplay"></iframe>
+<div class="fb" style="padding:8px 12px;border-top:1px solid #e5e5e5">
+<label for="testLesson" style="margin:0 0 4px;display:block;font-weight:600">פידבק לדמות: מה לעשות אחרת?</label>
+<textarea id="testLesson" rows="2" dir="rtl" style="width:100%" placeholder="למשל: לענות קצר יותר, ולשאול את התלמיד שאלה חזרה"></textarea>
+<div class="bar" style="margin-top:6px"><button type="button" class="sec" id="testLessonSave">שמירת הפידבק</button></div>
+<p class="tip" style="padding:4px 0 0;background:none">נשמר לדמות ונכנס לתוקף ב"שיחה חדשה".</p>
+</div>
 </div>
 <script>
 {
@@ -333,6 +354,7 @@ function edit(c){
   $('keyterms').value=c?(c.keyterms||[]).join(', '):'';
   $('heygen_avatar_id').value=c?c.heygen_avatar_id||'':'';
   $('published').checked=c?Boolean(c.published):false;
+  $('web_search').checked=c?Boolean(c.web_search):false;renderLessons(c);
   addClonedOption(c);$('voice').value=c?c.voice_id||'':'';showVerify();
   renderRecText();resetRec();
   const vs=(c&&c.voice_settings)||{};
@@ -398,6 +420,7 @@ $('form').addEventListener('submit',async e=>{
   $('voice_provider').value=provider();
   const fd=new FormData($('form'));
   fd.set('published',$('published').checked?'true':'false');
+  fd.set('web_search',$('web_search').checked?'true':'false');
   const srcJson=JSON.stringify(sources.map(x=>({name:x.name,text:x.text})));
   if(srcJson.length+$('knowledge_free').value.length>4.5e6){msg('יש יותר מדי חומר (מעל 4 מיליון תווים). צריך להסיר כמה מקורות','err');return;}
   fd.set('sources',srcJson);
@@ -480,6 +503,35 @@ $('tlSave').addEventListener('click',async()=>{
   if(bad){msg('השורה "'+bad.slice(0,60)+'" לא בצורה הנכונה. צריך: שנה | מה קרה','err');return;}
   try{const r=await api('save_timeline',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text})});
     msg('נשמרו '+r.count+' אירועים. כל הדמויות יכירו אותם מהשיחה הבאה','ok');loadTl();}
+  catch(e){msg('השמירה נכשלה: '+e.message,'err');}
+});
+function renderLessons(c){
+  const L=(c&&Array.isArray(c.lessons))?c.lessons:[];
+  $('lessonsCount').textContent=L.length;
+  $('lessonsList').innerHTML=L.map((l,i)=>`<li><span>${esc(l.text)}</span> <button type="button" class="sec" data-del-lesson="${i}">מחיקה</button></li>`).join('')||'<li class="hint">עוד אין פידבקים</li>';
+}
+async function saveLesson(text){
+  if(!sel){msg('צריך קודם לבחור דמות ולשמור אותה','err');return false;}
+  if(!text.trim()){msg('צריך לכתוב מה הדמות צריכה לעשות אחרת','err');return false;}
+  try{const r=await api('add_lesson',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:sel.id,text})});
+    sel.lessons=r.lessons;const a=all.find(x=>x.id===sel.id);if(a)a.lessons=r.lessons;renderLessons(sel);
+    msg('הפידבק נשמר. '+sel.name+' תפעל לפיו מהשיחה הבאה','ok');return true;}
+  catch(e){msg('לא הצלחתי לשמור את הפידבק: '+e.message,'err');return false;}
+}
+$('lessonAdd').addEventListener('click',async()=>{if(await saveLesson($('lessonText').value))$('lessonText').value='';});
+$('testLessonSave').addEventListener('click',async()=>{if(await saveLesson($('testLesson').value))$('testLesson').value='';});
+$('lessonsList').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-del-lesson]');if(!b||!sel)return;
+  try{const r=await api('delete_lesson',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:sel.id,index:Number(b.dataset.delLesson)})});
+    sel.lessons=r.lessons;const a=all.find(x=>x.id===sel.id);if(a)a.lessons=r.lessons;renderLessons(sel);msg('הפידבק נמחק','ok');}
+  catch(err){msg('המחיקה נכשלה: '+err.message,'err');}
+});
+async function loadSd(){try{const r=await api('search_domains');$('sdText').value=r.domains.join('\n');}catch(e){msg('לא הצלחתי לטעון את רשימת האתרים: '+e.message,'err');}}
+$('sdBox').addEventListener('toggle',()=>{if($('sdBox').open)loadSd();});
+$('sdSave').addEventListener('click',async()=>{
+  const domains=$('sdText').value.split(/[\n,]/).map(x=>x.trim()).filter(Boolean);
+  try{const r=await api('save_search_domains',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({domains})});
+    msg('נשמרו '+r.count+' אתרים. ייכנס לתוקף מהשיחה הבאה','ok');loadSd();}
   catch(e){msg('השמירה נכשלה: '+e.message,'err');}
 });
 $('toastX').addEventListener('click',()=>{$('toast').hidden=true;});
