@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>שיחה עם שתי דמויות</title>
+<style>
+@font-face{font-family:A;src:url(/fonts/as400.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:A;src:url(/fonts/as800.ttf);font-weight:800;font-display:swap}
+:root{--navy:#14365e;--mute:#4c5f78;--line:#d5dde8;--soft:#f3f6fa;--red:#b3364a;--lime:#BECF0E}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--navy);font:17px/1.55 A,Arial,sans-serif}
+.wrap{width:100%;max-width:1100px;margin:0 auto;padding:0 20px 40px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 0 6px}
+.topbar a{color:var(--navy);text-decoration:none;font-size:15px}
+.topbar img{height:44px;width:auto;display:block}
+h1{margin:22px 0 0;font-size:clamp(28px,4.5vw,42px);line-height:1.1;font-weight:800}
+.sub{margin:8px 0 0;color:var(--mute)}
+hr{border:0;border-top:1px solid var(--line);margin:22px 0}
+button{font:inherit;font-weight:800;border:0;border-radius:8px;padding:0 22px;min-height:44px;cursor:pointer;color:#fff;background:var(--navy)}
+button:disabled{cursor:default;background:#c9d3df}
+button:focus-visible,input:focus-visible{outline:3px solid #7fa6d6;outline-offset:2px}
+button.sec{background:#fff;color:var(--navy);box-shadow:inset 0 0 0 2px var(--navy)}
+button.end{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
+[hidden]{display:none!important}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.card{border:2px solid var(--line);border-radius:8px;overflow:hidden;text-align:center;background:#fff;cursor:pointer;position:relative;padding:0;color:var(--navy);font-weight:400;min-height:0}
+.card:hover{border-color:var(--navy)}
+.card.on{border-color:var(--navy);box-shadow:0 0 0 3px var(--lime)}
+.card img,.card .ini{width:100%;aspect-ratio:4/5;object-fit:cover;object-position:50% 30%;display:grid;place-items:center;background:var(--soft);font-size:48px;font-weight:800}
+.card b{display:block;padding:10px 10px 0;font-size:18px}
+.card small{display:block;padding:0 10px 12px;color:var(--mute);font-size:14px;min-height:1.5em}
+.card .num{position:absolute;top:8px;inset-inline-start:8px;background:var(--navy);color:#fff;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-weight:800}
+label{display:block;font-weight:800;margin:18px 0 6px}
+input[type=text]{width:100%;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px}
+.hint{color:var(--mute);font-size:14px;margin:4px 0 0}
+.go{margin-top:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.ai{text-align:center;opacity:.7;font-size:11.5px;margin:0 auto 6px}
+.stages{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:900px;margin:0 auto}
+.stage{position:relative;aspect-ratio:756/1220;width:100%;background:var(--soft);border:2px solid var(--line);border-radius:8px;overflow:hidden;display:grid;place-items:center;transition:border-color .2s,box-shadow .2s}
+.stage.speaking{border-color:var(--navy);box-shadow:0 0 0 3px var(--lime)}
+.stage img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;position:absolute;inset:0;opacity:.85}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--soft);display:none}
+.stage .nm{position:absolute;bottom:0;inset-inline:0;background:rgba(20,54,94,.85);color:#fff;font-weight:800;text-align:center;padding:6px 8px;z-index:2}
+.heard{max-width:720px;margin:14px auto 6px;font-size:15px;opacity:.75}
+.heard span{font-weight:700}
+.cap{max-width:720px;margin:0 auto;border:2px solid var(--navy);border-radius:8px;padding:10px 14px;font-size:19px;min-height:3.2em;visibility:hidden}
+.cap b{margin-inline-end:6px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+#status{text-align:center;color:var(--mute);min-height:1.5em;margin-top:10px}
+.unmute{background:var(--navy)}
+@media (max-width:560px){.stages{gap:8px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="topbar"><a href="/">→ חזרה לשיחה עם דמות אחת</a><img src="/amit.png" alt="אמית"></div>
+
+<section id="pickView">
+<h1>שיחה עם שתי דמויות</h1>
+<p class="sub">בוחרים שתי דמויות. הן מדברות איתכם וגם אחת עם השנייה, ואפשר לשאול כל אחת מהן.</p>
+<hr>
+<div class="grid" id="grid"></div>
+<label for="topic">על מה הן ידברו? (לא חובה)</label>
+<input type="text" id="topic" maxlength="300" placeholder="למשל: איך נראתה ארץ ישראל בימיכם, ומה השתנה">
+<p class="hint">אם התלמידים שותקים, הדמויות ממשיכות לדבר ביניהן על הנושא, ואז פונות אליהם.</p>
+<div class="go"><button id="start" disabled>התחלת שיחה</button><span class="hint" id="pickHint">בחרו שתי דמויות</span></div>
+</section>
+
+<section id="talkView" hidden>
+<div class="ai">דמויות דיגיטליות שנוצרו בבינה מלאכותית. השיחה מוקלטת לצורך שיפור הדמויות.</div>
+<div class="stages">
+<div class="stage" id="stA"><img id="imgA" alt=""><video id="vidA" autoplay playsinline muted></video><div class="nm" id="nmA"></div></div>
+<div class="stage" id="stB"><img id="imgB" alt=""><video id="vidB" autoplay playsinline muted></video><div class="nm" id="nmB"></div></div>
+</div>
+<div class="heard" id="heard" hidden><span>הדמויות שמעו:</span> <q id="heardText"></q></div>
+<div class="cap" id="cap"></div>
+<div id="status"></div>
+<div class="bar">
+<button class="sec" id="mic" hidden>השתקת מיקרופון</button>
+<button class="unmute" id="unmute" hidden>🔊 הקישו כאן כדי לשמוע</button>
+<button class="end" id="end" hidden>סיום שיחה</button>
+<button class="sec" id="back">בחירת דמויות אחרות</button>
+</div>
+<div id="audio" hidden></div>
+</section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.26.3/dist/livekit-client.umd.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LK=window.LivekitClient;
+const MIC={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1};
+const B_ID='lemonslice-avatar-b';
+// a team member who is signed in to the admin can also try draft characters
+const PW=sessionStorage.getItem('dmuyot-pw')||'';
+let CH=[],picked=[],room=null,micOn=true,capT=null,heardT=null,ids={a:null,b:null};
+
+async function load(){
+  const r=await fetch(PW?'/api/characters?all=1':'/api/characters',{headers:PW?{'x-admin-password':PW}:{}});
+  CH=await r.json();
+  $('grid').innerHTML=CH.map(c=>`<button class="card" data-id="${esc(c.id)}">`+
+    (c.hasImage?`<img alt="" src="/api/image?id=${encodeURIComponent(c.id)}&v=${c.imageVersion}">`:`<div class="ini">${esc(c.name.slice(0,1))}</div>`)+
+    `<b>${esc(c.name)}</b><small>${esc(c.role||'')}</small></button>`).join('');
+}
+function renderPick(){
+  for(const el of document.querySelectorAll('.card')){
+    const i=picked.indexOf(el.dataset.id);
+    el.classList.toggle('on',i>=0);
+    el.querySelector('.num')?.remove();
+    if(i>=0) el.insertAdjacentHTML('afterbegin',`<span class="num">${i+1}</span>`);
+  }
+  $('start').disabled=picked.length!==2;
+  $('pickHint').textContent=picked.length===2?CH.find(c=>c.id===picked[0]).name+' ו'+CH.find(c=>c.id===picked[1]).name:picked.length===1?'עוד דמות אחת':'בחרו שתי דמויות';
+}
+$('grid').addEventListener('click',e=>{
+  const b=e.target.closest('.card');if(!b)return;
+  const id=b.dataset.id,i=picked.indexOf(id);
+  if(i>=0) picked.splice(i,1); else { if(picked.length===2) picked.shift(); picked.push(id); }
+  renderPick();
+});
+
+function showTalk(){
+  const [a,b]=picked.map(id=>CH.find(c=>c.id===id));
+  ids={a:a.id,b:b.id};
+  for(const [k,c] of [['A',a],['B',b]]){
+    $('nm'+k).textContent=c.name;
+    const im=$('img'+k); if(c.hasImage){im.src='/api/image?id='+encodeURIComponent(c.id)+'&v='+c.imageVersion;im.hidden=false;}else im.hidden=true;
+    $('vid'+k).style.display='none';
+  }
+  $('pickView').hidden=true;$('talkView').hidden=false;
+}
+function nameOf(id){ const c=CH.find(x=>x.id===id); return c?c.name:''; }
+function caption(who,text){
+  const t=text.replace(/[\u0591-\u05C7]/g,'').replace(/\s*[\u2014\u2013]\s*/g,', ').trim();
+  $('cap').innerHTML=`<b>${esc(nameOf(who))}:</b>${esc(t)}`;$('cap').style.visibility='visible';
+  clearTimeout(capT);capT=setTimeout(()=>{$('cap').style.visibility='hidden';},9000);
+}
+function speaking(list){
+  const on=new Set(list.map(p=>p.identity));
+  $('stB').classList.toggle('speaking',on.has(B_ID));
+  $('stA').classList.toggle('speaking',[...on].some(i=>i!==B_ID&&i!==room?.localParticipant.identity&&i.startsWith('lemonslice')));
+}
+
+async function start(){
+  $('start').disabled=true;showTalk();$('status').textContent='מתחבר... (בערך 15 שניות, שתי דמויות מתחילות)';
+  room=new LK.Room({adaptiveStream:true,dynacast:true});
+  const r0=room; r0.startAudio().catch(()=>{});
+  try{
+    const res=await fetch('/api/token',{method:'POST',headers:{'Content-Type':'application/json',...(PW?{'x-admin-password':PW}:{})},
+      body:JSON.stringify({panel:picked,topic:$('topic').value.trim()})});
+    if(!res.ok) throw new Error('token '+res.status);
+    const d=await res.json();
+    room.on(LK.RoomEvent.TrackSubscribed,(track,pub,p)=>{
+      if(track.kind==='video'){
+        const k=p.identity===B_ID?'B':'A';
+        track.attach($('vid'+k));$('vid'+k).style.display='block';
+        if($('vidA').style.display==='block'&&$('vidB').style.display==='block') $('status').textContent='מדברים חופשי. אפשר לשאול כל אחת מהדמויות בשמה.';
+      } else if(track.kind==='audio'){ $('audio').appendChild(track.attach()); }
+    });
+    room.on(LK.RoomEvent.ActiveSpeakersChanged,speaking);
+    room.on(LK.RoomEvent.Disconnected,reset);
+    room.on(LK.RoomEvent.AudioPlaybackStatusChanged,()=>{ $('unmute').hidden=room?room.canPlaybackAudio:true; });
+    room.registerTextStreamHandler('panel',async(reader)=>{
+      try{ const m=JSON.parse(await reader.readAll()); if(m&&m.text) caption(m.who,m.text); }catch(e){}
+    });
+    room.registerTextStreamHandler('lk.transcription',async(reader,info)=>{
+      if(info.identity!==room.localParticipant.identity){ for await(const _ of reader){} return; }
+      let said='';clearTimeout(heardT);
+      for await(const ch of reader){ if(ch){ said+=ch; $('heardText').textContent=said.trim(); $('heard').hidden=!said.trim(); } }
+      heardT=setTimeout(()=>{$('heard').hidden=true;},15000);
+    });
+    await room.connect(d.server_url,d.participant_token);
+    try{ await room.startAudio(); }catch(e){}
+    $('unmute').hidden=room.canPlaybackAudio;
+    try{ await room.localParticipant.setMicrophoneEnabled(true,MIC); }catch(e){ throw new Error('mic'); }
+    $('mic').hidden=false;$('end').hidden=false;
+    setTimeout(()=>{ if(room&&$('vidA').style.display!=='block'&&$('vidB').style.display!=='block') $('status').textContent='הפנים עוד נטענות. השיחה כבר עובדת בקול.'; },20000);
+  }catch(e){
+    console.error(e);
+    try{ r0.disconnect(); }catch(_){}
+    room=null;$('start').disabled=false;
+    $('status').textContent=e&&e.message==='mic'?'צריך לאשר גישה למיקרופון בדפדפן, ואז לנסות שוב.':'החיבור נכשל. נסו שוב בעוד רגע.';
+  }
+}
+function reset(){
+  room=null;micOn=true;$('mic').textContent='השתקת מיקרופון';
+  for(const k of ['A','B']){ $('vid'+k).style.display='none'; $('st'+k).classList.remove('speaking'); }
+  $('audio').innerHTML='';$('mic').hidden=true;$('end').hidden=true;$('unmute').hidden=true;$('cap').style.visibility='hidden';$('heard').hidden=true;
+  $('status').textContent='השיחה הסתיימה.';$('start').disabled=picked.length!==2;
+}
+$('start').addEventListener('click',()=>{ if(!room&&picked.length===2) start(); });
+$('end').addEventListener('click',()=>room&&room.disconnect());
+$('back').addEventListener('click',()=>{ if(room) room.disconnect(); $('talkView').hidden=true;$('pickView').hidden=false;$('status').textContent=''; });
+$('unmute').addEventListener('click',()=>{ if(room) room.startAudio().then(()=>{$('unmute').hidden=true;}).catch(()=>{}); });
+$('mic').addEventListener('click',async()=>{ if(!room)return; micOn=!micOn; await room.localParticipant.setMicrophoneEnabled(micOn,MIC); $('mic').textContent=micOn?'השתקת מיקרופון':'הפעלת מיקרופון'; });
+load().then(renderPick).catch(()=>{ $('grid').innerHTML='<p>לא הצלחתי לטעון את הדמויות. נסו לרענן.</p>'; });
+}
+</script>
+</body>
+</html>

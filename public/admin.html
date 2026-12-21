@@ -116,6 +116,8 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <h2 class="step"><span>1</span> מי הדמות</h2>
 <label for="name">שם</label>
 <input type="text" id="name" name="name" required placeholder="למשל: דוד בן גוריון">
+<label for="gender">הדמות מדברת על עצמה בלשון</label>
+<select id="gender" name="gender"><option value="m">זכר</option><option value="f">נקבה</option></select>
 
 <label for="photo">תמונה</label>
 <p class="hint">מהחזה ומעלה, מבט ישר למצלמה</p>
@@ -354,7 +356,7 @@ function edit(c){
   $('keyterms').value=c?(c.keyterms||[]).join(', '):'';
   $('heygen_avatar_id').value=c?c.heygen_avatar_id||'':'';
   $('published').checked=c?Boolean(c.published):false;
-  $('web_search').checked=c?Boolean(c.web_search):false;renderLessons(c);
+  $('web_search').checked=c?Boolean(c.web_search):false;$('gender').value=c&&c.gender==='f'?'f':'m';renderLessons(c);
   addClonedOption(c);$('voice').value=c?c.voice_id||'':'';showVerify();
   renderRecText();resetRec();
   const vs=(c&&c.voice_settings)||{};

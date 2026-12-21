@@ -77,6 +77,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 <p class="sub" id="sub">בוחרים דמות, לוחצים על הכפתור ומדברים איתה בעברית.</p>
 <hr>
 <main>
+<p class="note" id="panelLink"><a href="/panel.html">חדש: שיחה עם שתי דמויות יחד ←</a></p>
 <section class="grid" id="pick"></section>
 
 <section id="talk" hidden>
@@ -250,11 +251,11 @@ $('pick').addEventListener('click',e=>{
   current=CHARACTERS.find(c=>c.id===b.dataset.id); if(!current){ st.textContent='הדמות לא נמצאה'; return; }
   $('title').textContent='שיחה עם '+current.name; $('sub').textContent=current.role;
   const f=$('face'); if(current.hasImage){f.src='/api/image?id='+encodeURIComponent(current.id)+'&v='+current.imageVersion;f.hidden=false;}else{f.hidden=true;}
-  $('pick').hidden=true; $('talk').hidden=false; st.textContent='';
+  $('pick').hidden=true; $('panelLink').hidden=true; $('talk').hidden=false; st.textContent='';
 });
 $('back').addEventListener('click',()=>{
   if(room) room.disconnect();
-  $('talk').hidden=true; $('pick').hidden=false;
+  $('talk').hidden=true; $('pick').hidden=false; $('panelLink').hidden=false;
   $('title').textContent='עם מי תרצו לדבר?'; $('sub').textContent='בוחרים דמות, לוחצים על הכפתור ומדברים איתה בעברית.';
 });
 
