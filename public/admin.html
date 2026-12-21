@@ -87,6 +87,32 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 .guide{border:1.5px solid var(--line);border-radius:8px;padding:12px 16px;background:var(--soft);margin-bottom:8px}
 .guide ol{margin:6px 0 8px;padding-inline-start:22px}
 .guide li{margin:2px 0}
+.credits-alert{margin:0 0 16px;padding:12px 16px;border-radius:8px;border:2px solid var(--red);background:#fff1f1;color:#8a1f1f;font-weight:800}
+.credits-alert.amber{border-color:#d9a441;background:#fff8ea;color:#7a5410}
+.credits-alert ul{margin:6px 0 0;padding-inline-start:20px;font-weight:700}
+#creditsBox{margin-bottom:20px}
+#creditsBox>summary{font-size:20px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:14px}
+.ccard{border:1.5px solid var(--line);border-radius:8px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:6px}
+.ccard.red{border-color:var(--red);box-shadow:inset 4px 0 0 var(--red)}
+.ccard.amber{border-color:#d9a441;box-shadow:inset 4px 0 0 #d9a441}
+.ccard.green{box-shadow:inset 4px 0 0 #3e8a6e}
+.ccard h3{margin:0;font-size:17px}
+.ccard .plan{color:var(--mute);font-size:14px}
+.ccard .big{font-size:24px;font-weight:800}
+.ccard .meter{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.ccard .meter i{display:block;height:100%;background:#3e8a6e}
+.ccard.amber .meter i{background:#d9a441}.ccard.red .meter i{background:var(--red)}
+.ccard p{margin:0;font-size:14px}
+.ccard .warnline{color:var(--red);font-weight:700}
+.ccard .upd{display:flex;gap:6px;align-items:center;margin-top:4px}
+.ccard .upd input{width:120px;padding:6px 8px;font-size:14px}
+.ccard .upd button{min-height:34px;padding:0 12px;font-size:14px}
+.ccard a{color:var(--navy);font-weight:800;font-size:14px}
+.costs{margin-top:16px;border:1.5px solid var(--line);border-radius:8px;padding:14px;background:var(--soft)}
+.costs table{width:100%;border-collapse:collapse;font-size:15px}
+.costs td{padding:4px 0}.costs td:last-child{text-align:left;font-weight:800;white-space:nowrap}
+.costs tr.total td{border-top:1.5px solid var(--navy);padding-top:8px;font-size:18px}
 #msg.err{color:var(--red)}#msg.ok{color:#2f7259}
 </style>
 </head>
@@ -103,6 +129,14 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <div class="bar"><button id="enter">כניסה</button><span id="loginMsg" class="hint"></span></div>
 </section>
 
+<section id="creditsWrap" hidden>
+<div id="creditsAlert" class="credits-alert" hidden></div>
+<details id="creditsBox" class="panel">
+<summary>קרדיטים ועלויות</summary>
+<p class="hint" style="margin-top:8px">כמה נשאר בכל שירות, ומה זה עולה בחודש. ב-ElevenLabs המספר נקרא ישירות מהחשבון. בשאר השירותים מעתיקים פעם בכמה זמן את המספר מעמוד החשבון, והמערכת מורידה ממנו לפי השיחות שהיו מאז.</p>
+<div id="creditsBody" class="hint">טוען...</div>
+</details>
+</section>
 <section class="layout" id="app" hidden>
 <aside class="panel">
 <div class="bar" style="margin:0 0 12px"><button id="new">דמות חדשה</button></div>
@@ -292,9 +326,54 @@ async function enter(){
     all=await api('list');
     try{sessionStorage.setItem('dmuyot-pw',pw)}catch(e){}
     $('login').hidden=true;$('app').hidden=false;
-    renderList();blank();loadVoices();
+    renderList();blank();loadVoices();loadCredits();
   }catch(e){$('loginMsg').textContent=e.message==='wrong password'?'סיסמה שגויה':e.message;}
 }
+
+// ---- credits and monthly cost ----
+const money=n=>'$'+(Math.round(n*100)/100).toLocaleString('en',{maximumFractionDigits:2});
+async function loadCredits(){
+  let d;
+  try{const r=await fetch('/api/usage',{headers:{'x-admin-password':pw}});d=await r.json();if(!r.ok)throw new Error(d.error||r.status);}
+  catch(e){$('creditsBody').textContent='לא הצלחתי לטעון: '+e.message;$('creditsWrap').hidden=false;return;}
+  $('creditsWrap').hidden=false;
+  const al=d.alerts||[];
+  if(al.length){
+    const red=al.some(a=>a.level==='red');
+    $('creditsAlert').className='credits-alert'+(red?'':' amber');
+    $('creditsAlert').innerHTML=(red?'צריך לטעון קרדיטים עכשיו':'כדאי לטעון קרדיטים בקרוב')+':<ul>'+al.map(a=>'<li>'+esc(a.text)+'</li>').join('')+'</ul>';
+    $('creditsAlert').hidden=false;
+  }else $('creditsAlert').hidden=true;
+  const cards=d.services.map(s=>{
+    const isMoney=s.unit==='$';
+    const big=s.left==null?'':(isMoney?money(s.left):Math.round(s.left).toLocaleString('en')+(s.quota?' / '+Math.round(s.quota).toLocaleString('en'):'')+' '+esc(s.unit||''));
+    const meter=s.pct!=null?`<div class="meter"><i style="width:${Math.max(2,Math.min(100,s.pct))}%"></i></div>`:'';
+    const upd=s.estimated&&s.id!=='livekit'?`<div class="upd"><input type="number" step="any" placeholder="${isMoney?'יתרה ב-$':'כמה נשאר'}" aria-label="מה עמוד החשבון מראה עכשיו"><button class="sec" data-id="${s.id}">עדכון</button></div><p class="plan">${s.as_of?'עודכן לאחרונה '+new Date(s.as_of).toLocaleDateString('he-IL'):''} · הערכה לפי השיחות מאז</p>`:(s.live?'<p class="plan">נקרא ישירות מהחשבון</p>':'');
+    return `<div class="ccard ${s.level}"><h3>${esc(s.name)}</h3><div class="plan">${esc(s.plan||'')}${s.price?' · '+money(s.price)+' לחודש':''}</div>${big?`<div class="big">${big}</div>`:''}${meter}<p>${esc(s.detail||'')}</p>${s.warn?`<p class="warnline">${esc(s.warn)}</p>`:''}${upd}<a href="${esc(s.url)}" target="_blank" rel="noopener">לעמוד החשבון ←</a></div>`;
+  }).join('');
+  const m=d.month;
+  const costs=`<div class="costs"><b>עלות חודשית (צפי לסוף החודש)</b>
+<p class="hint">החודש עד עכשיו: ${m.conversations} שיחות, ${m.minutes} דקות (${m.face_minutes} דקות של פנים). בקצב הזה: כ-${m.projected_minutes} דקות עד סוף החודש.</p>
+<table>
+<tr><td>מנויים קבועים (LemonSlice, ElevenLabs, Cartesia)</td><td>${money(m.fixed)}</td></tr>
+<tr><td>OpenAI (לפי דקות שיחה)</td><td>${money(m.extra.openai)}</td></tr>
+<tr><td>Higgsfield (תמונות וסרטונים)</td><td>${money(m.extra.higgsfield)}</td></tr>
+<tr><td>LemonSlice מעבר ל-${m.lemonslice_included_minutes} הדקות שבמנוי</td><td>${money(m.extra.lemonslice)}</td></tr>
+<tr><td>LiveKit מעבר למכסה החינמית</td><td>${money(m.extra.livekit)}</td></tr>
+<tr class="total"><td>סה״כ צפוי לחודש</td><td>${money(m.total)}</td></tr>
+</table>
+<p class="hint" style="margin-top:8px">כל דקת שיחה נוספת עולה בערך ${money(m.per_minute)} (פנים + מוח). שיחה עם שתי דמויות עולה כמעט כפול.</p></div>`;
+  $('creditsBody').innerHTML='<div class="cgrid">'+cards+'</div>'+costs;
+  if(al.some(a=>a.level==='red')) $('creditsBox').open=true;
+}
+$('creditsBody').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-id]');if(!b)return;
+  const v=b.previousElementSibling.value;if(v===''){msg('כותבים את המספר שמופיע בעמוד החשבון','err');return;}
+  b.disabled=true;
+  try{const r=await fetch('/api/usage?action=snapshot',{method:'POST',headers:{'x-admin-password':pw,'content-type':'application/json'},body:JSON.stringify({id:b.dataset.id,left:Number(v)})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);msg('עודכן','ok');await loadCredits();}
+  catch(err){msg('העדכון נכשל: '+err.message,'err');b.disabled=false;}
+});
 $('enter').addEventListener('click',enter);
 $('pw').addEventListener('keydown',e=>{if(e.key==='Enter')enter();});
 if(pw) enter();
