@@ -154,6 +154,12 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <div class="bar" id="recCompare" hidden><button type="button" class="sec" id="recPlayRaw">השמעת המקור (לפני ניקוי)</button></div>
 <div class="bar"><button type="button" id="recUse" hidden>יצירת הקול מההקלטה</button></div>
 </details>
+<details id="pronBox">
+<summary>תיקוני הגייה (לכל הדמויות)</summary>
+<p class="hint">מילה שהדמויות מבטאות לא נכון, ואיך לכתוב אותה בניקוד. שורה לכל מילה, בצורה: מילה = מילה בניקוד. נכנס לתוקף מהשיחה הבאה. אותיות עם גרש (שכונה ד׳, כיתה ג׳) כבר מטופלות אוטומטית.</p>
+<textarea id="pronText" rows="6" dir="rtl" placeholder="רמי = רָמִי"></textarea>
+<div class="bar"><button type="button" class="sec" id="pronSave">שמירת תיקוני הגייה</button></div>
+</details>
 <details id="vsBox">
 <summary>הגדרות קול</summary>
 <label for="vs_stability">יציבות: <b id="vs_stability_v"></b></label>
@@ -461,6 +467,23 @@ async function docxText(f){
   return (await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value;
 }
 // ---- the person records their own voice: consent sentence + a short passage ----
+async function loadPron(){
+  try{const w=await api('pronunciations');$('pronText').value=Object.entries(w).map(([a,b])=>a+' = '+b).join('\n');}catch(e){}
+}
+$('pronBox').addEventListener('toggle',()=>{if($('pronBox').open)loadPron();});
+$('pronSave').addEventListener('click',async()=>{
+  const words={},bad=[];
+  for(const line of $('pronText').value.split('\n')){
+    if(!line.trim())continue;
+    const m=line.split(/[=:]/);
+    if(m.length<2||!m[0].trim()||!m[1].trim()){bad.push(line.trim());continue;}
+    words[m[0].trim()]=m.slice(1).join('=').trim();
+  }
+  if(bad.length){msg('השורה "'+bad[0]+'" לא בצורה הנכונה. צריך: מילה = מילה בניקוד','err');return;}
+  try{const r=await api('save_pronunciations',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({words})});
+    msg('נשמרו '+r.count+' תיקוני הגייה. הם ייכנסו לתוקף מהשיחה הבאה','ok');}
+  catch(e){msg('השמירה נכשלה: '+e.message,'err');}
+});
 $('toastX').addEventListener('click',()=>{$('toast').hidden=true;});
 function renderRecText(){
   const n=($('name').value||'').trim()||'[השם]';

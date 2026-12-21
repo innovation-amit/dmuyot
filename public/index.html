@@ -169,27 +169,47 @@ function show(el,on){ el.style.display='block'; el.style.opacity=on?'1':'0'; }
 function playClip(k,rate){ return new Promise(res=>{ if(!clips[k]){res(false);return;} trV.src=clips[k];trV.playbackRate=rate;trV.currentTime=0;
   trV.onended=()=>res(true); trV.onerror=()=>res(false);
   trV.oncanplay=()=>{trV.oncanplay=null;show(trV,true);trV.play().catch(()=>res(false));}; trV.load(); }); }
+let sceneGen=0;
+// Hard rule: the character never talks while the full body is on screen. Cut straight to the live face.
+function cutToFace(){
+  sceneGen++; clearTimeout(idleTimer);
+  trV.onended=null; trV.pause(); trV.style.opacity='0';
+  loopV.style.opacity='0'; LA.pause(); LB.pause();
+  mode='face'; moving=false;
+}
+setInterval(()=>{ if(lastState==='speaking'&&(mode==='body'||moving)&&!fastIn) cutToFace(); },400);
+let fastIn=false;
 async function toBody(){
-  if(mode!=='face'||moving||!loopOn) return; moving=true;
+  if(mode!=='face'||moving||!loopOn) return; moving=true; const gen=++sceneGen;
   const ok=await playClip('pullout',1.15);          // first frame = live face framing
+  if(gen!==sceneGen) return;                        // the character started talking: already back on the face
   lcur.currentTime=0.2; lcur.play().catch(()=>{}); show(loopV,true);
   if(ok){ setTimeout(()=>{trV.style.opacity='0';},60); }
   mode='body'; moving=false;
   if(lastState!=='listening'||talking) toFace();
 }
-async function toFace(){
+async function toFace(rate){
   clearTimeout(idleTimer);
   if(intro.style.display==='block'&&liveReady){ introPlaying=false; hideIntro(); }
-  if(mode!=='body'||moving) return; moving=true;
-  const ok=await playClip('pushin',1.6);             // last frame = live face framing
+  if(mode!=='body'||moving) return; moving=true; const gen=++sceneGen; fastIn=rate>=3;
+  const ok=await playClip('pushin',rate||1.6);       // last frame = live face framing
+  fastIn=false;
+  if(gen!==sceneGen) return;
   loopV.style.opacity='0'; LA.pause(); LB.pause();
   setTimeout(()=>{ trV.style.opacity='0'; },ok?40:0);
   mode='face'; moving=false;
 }
-function armIdle(){ clearTimeout(idleTimer); if(!SCENE||!loopOn) return; idleTimer=setTimeout(()=>{ if(lastState==='listening'&&!talking) toBody(); },IDLE_MS); }
+let lastHeard=0;
+function armIdle(){ clearTimeout(idleTimer); if(!SCENE||!loopOn) return; idleTimer=setTimeout(()=>{
+  // only after real quiet: no character speech and no student speech for IDLE_MS
+  if(lastState==='listening'&&!talking&&Date.now()-lastHeard>=IDLE_MS-500) toBody(); else armIdle(); },IDLE_MS); }
 function sceneState(k){
   lastState=k;
-  if(k==='speaking'||k==='thinking'){ if(mode==='body'&&moving===false) toFace(); else if(intro.style.display==='block'&&liveReady){introPlaying=false;hideIntro();} if(moving&&k==='speaking') trV.playbackRate=3; }
+  if(k==='speaking'||k==='thinking'){
+    if(mode==='face'&&moving){ cutToFace(); }                       // was zooming out: stop and stay on the face
+    else if(mode==='body'&&!moving) toFace(k==='speaking'?3:1.6);  // zoom in, fast if already talking
+    else if(intro.style.display==='block'&&liveReady){introPlaying=false;hideIntro();}
+    if(moving&&k==='speaking') trV.playbackRate=3; }
   if(!SCENE||!loopOn) return;
   if(k==='listening'||k==='idle') armIdle();
 }
@@ -307,7 +327,7 @@ async function start(){
       if(info.identity===room.localParticipant.identity){
         // what the character heard from the student, so you can tell if it understood
         let said='';clearTimeout(heardT);
-        for await(const chunk of reader){ if(chunk){ said+=chunk; $('heardText').textContent=said.trim(); $('heard').hidden=!said.trim(); } }
+        for await(const chunk of reader){ if(chunk){ said+=chunk; lastHeard=Date.now(); if(mode==='face'&&moving) cutToFace(); else toFace(); $('heardText').textContent=said.trim(); $('heard').hidden=!said.trim(); } }
         heardT=setTimeout(()=>{$('heard').hidden=true;},15000);
         return;
       }
