@@ -25,6 +25,8 @@ export default async (req) => {
     if (action === "clone") return clone(await req.formData());
     if (action === "tts") return tts(await req.json());
     if (action === "transcribe") return transcribe(await req.formData());
+    if (action === "cartesia_clone") return cartesiaClone(await req.formData());
+    if (action === "cartesia_tts") return cartesiaTts(await req.json());
     return fail("unknown action");
   } catch (e) {
     console.error(e);
@@ -74,6 +76,7 @@ async function save(form) {
     persona: field("persona"),
     ...knowledgeFields(form, field),
     voice_id: field("voice_id"),
+    voice_provider: field("voice_provider") === "cartesia" ? "cartesia" : "elevenlabs",
     keyterms: field("keyterms").split(",").map((s) => s.trim()).filter(Boolean),
     heygen_avatar_id: field("heygen_avatar_id"),
     published: field("published") === "true",
@@ -116,7 +119,7 @@ async function remove({ id } = {}) {
   if (!id) return fail("missing id");
   await characters().delete(id);
   await images().delete(id);
-  for (const k of ["intro", "pushin", "pullout", "full"]) await images().delete(`${id}--${k}`);
+  for (const k of ["intro", "pushin", "pullout", "full", "consent"]) await images().delete(`${id}--${k}`);
   return json({ ok: true });
 }
 
@@ -135,6 +138,64 @@ async function clone(form) {
   const text = await r.text();
   if (!r.ok) return fail(`ElevenLabs ${r.status}: ${text}`, 502);
   return json(JSON.parse(text));
+}
+
+// ---- Cartesia: cloned voices of real people, made only from their own consent recording ----
+const CA = "https://api.cartesia.ai";
+const CA_VERSION = process.env.CARTESIA_API_VERSION || "2026-08-14";
+const caHeaders = () => ({ Authorization: `Bearer ${process.env.CARTESIA_API_KEY}`, "Cartesia-Version": CA_VERSION });
+
+// POST cartesia_clone multipart {id, clip} : the person reads the consent text + a short passage.
+// The same recording is kept as the record of consent and is used to make the clone.
+async function cartesiaClone(form) {
+  if (!process.env.CARTESIA_API_KEY) return fail("CARTESIA_API_KEY missing", 500);
+  const id = String(form.get("id") || "");
+  const clip = form.get("clip");
+  const store = characters();
+  const c = id ? await store.get(id, { type: "json" }) : null;
+  if (!c) return fail("צריך לשמור את הדמות קודם");
+  if (!clip || typeof clip !== "object" || clip.size < 20000) return fail("ההקלטה קצרה מדי");
+  if (clip.size > 15 * 1024 * 1024) return fail("ההקלטה ארוכה מדי");
+
+  const buf = await clip.arrayBuffer();
+  const type = clip.type || "audio/webm";
+  await images().set(`${id}--consent`, buf, { metadata: { contentType: type, recorded_at: new Date().toISOString() } });
+
+  const body = new FormData();
+  body.append("clip", new Blob([buf], { type }), clip.name || "consent.webm");
+  body.append("name", c.name);
+  body.append("language", "he");
+  body.append("description", "Cloned with the speaker's recorded consent for an Amit educational avatar");
+  const r = await fetch(`${CA}/voices/clone`, { method: "POST", headers: caHeaders(), body });
+  const text = await r.text();
+  if (!r.ok) return fail(`Cartesia ${r.status}: ${text}`, 502);
+  const voice = JSON.parse(text);
+
+  c.voice_provider = "cartesia";
+  c.voice_id = voice.id;
+  c.consent = { recorded_at: new Date().toISOString(), bytes: buf.byteLength, key: `${id}--consent` };
+  c.updated_at = new Date().toISOString();
+  await store.setJSON(id, c);
+  return json({ ok: true, voice_id: voice.id });
+}
+
+// POST cartesia_tts {voice_id, text} -> mp3 sample
+async function cartesiaTts({ voice_id, text }) {
+  if (!process.env.CARTESIA_API_KEY) return fail("CARTESIA_API_KEY missing", 500);
+  if (!voice_id || !text) return fail("voice_id and text required");
+  const r = await fetch(`${CA}/tts/bytes`, {
+    method: "POST",
+    headers: { ...caHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model_id: process.env.CARTESIA_MODEL || "sonic-3.6",
+      transcript: String(text).slice(0, 500),
+      voice: { id: voice_id },
+      language: "he",
+      output_format: { container: "mp3", sample_rate: 44100, bit_rate: 128000 },
+    }),
+  });
+  if (!r.ok) return fail(`Cartesia ${r.status}: ${await r.text()}`, 502);
+  return new Response(await r.arrayBuffer(), { headers: { "content-type": "audio/mpeg" } });
 }
 
 function clamp01(v, dflt) {
