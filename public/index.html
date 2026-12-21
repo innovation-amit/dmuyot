@@ -50,6 +50,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 .cap{width:min(100%,560px);margin:0 auto;border:2px solid var(--navy);border-radius:8px;padding:10px 14px;font-size:19px;min-height:3.2em;visibility:hidden}
 .bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .ptt{display:block;margin:0 auto;width:min(100%,420px);min-height:64px;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none}
+.unmute{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:16px;font-weight:600;cursor:pointer}
 .modesw{font-size:14px;color:inherit;opacity:.75}
 .ptt.on{background:#2f7259}
 .ai{text-align:center;color:var(--navy);opacity:.7;font-size:11.5px;margin:0 auto 6px;line-height:1.4}
@@ -92,6 +93,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 <div id="status"></div>
 <div class="bar">
 <button class="sec" id="mic" hidden>השתקת מיקרופון</button>
+<button class="unmute" id="unmute" hidden>🔊 הקישו כאן כדי לשמוע</button>
 <button class="end" id="end" hidden>סיום שיחה</button>
 <button class="sec" id="back">חזרה לדמויות</button>
 </div>
@@ -277,9 +279,12 @@ function showCaption(t){
 async function start(){
   $('start').disabled=true;st.textContent='מתחבר...';
   playIntro();
+  // phones only allow sound that starts inside the tap itself: unlock audio now, before any waiting
+  room=new LK.Room({adaptiveStream:true,dynacast:true});
+  const r0=room;
+  r0.startAudio().catch(()=>{});
   try{
     const d=await getToken();
-    room=new LK.Room({adaptiveStream:true,dynacast:true});
     room.on(LK.RoomEvent.TrackSubscribed,(track)=>{
       if(track.kind==='video'){
         clearTimeout(faceTimer);$('voice').style.display='none';
@@ -292,6 +297,7 @@ async function start(){
       }
     });
     room.on(LK.RoomEvent.Disconnected,reset);
+    room.on(LK.RoomEvent.AudioPlaybackStatusChanged,()=>{ $('unmute').hidden=room?room.canPlaybackAudio:true; });
     room.on(LK.RoomEvent.ParticipantAttributesChanged,(ch,p)=>{ if(p&&ch&&ch['lk.agent.state']){ setState(ch['lk.agent.state']); sceneState(ch['lk.agent.state']); } });
     room.registerTextStreamHandler('lk.transcription',async(reader,info)=>{
       if(info.identity===room.localParticipant.identity) return;
@@ -300,13 +306,18 @@ async function start(){
       for await(const chunk of reader){ if(chunk){ txt+=chunk; showCaption(txt); } }
     });
     await room.connect(d.server_url,d.participant_token);
-    await room.startAudio();
-    await room.localParticipant.setMicrophoneEnabled(true,MIC);
+    try{ await room.startAudio(); }catch(e){}
+    $('unmute').hidden=room.canPlaybackAudio;
+    try{ await room.localParticipant.setMicrophoneEnabled(true,MIC); }
+    catch(e){ throw new Error('mic'); }
     st.textContent='ממתין ל'+current.name+'...';
     $('mic').hidden=false;$('end').hidden=false;$('ptt').hidden=true;watchPtt();
     renderSugg();$('sugg').hidden=false;watchAgent();
   }catch(e){
-    console.error(e);st.textContent='החיבור נכשל. נסו שוב בעוד רגע.';$('start').disabled=false;
+    console.error(e);
+    // never leave a half-open conversation behind: close it before trying again
+    try{ r0.disconnect(); }catch(_){}
+    st.textContent=e&&e.message==='mic'?'צריך לאשר גישה למיקרופון בדפדפן, ואז לנסות שוב.':'החיבור נכשל. נסו שוב בעוד רגע.';$('start').disabled=false;
     introPlaying=false;liveReady=true;room=null;hideIntro();$('idle').style.display='';
   }
 }
@@ -315,11 +326,12 @@ function reset(){
   clearTimeout(faceTimer);stopLoop();
   introPlaying=false;liveReady=true;intro.style.display='none';intro.removeAttribute('src');
   vid.style.display='none';$('voice').style.display='none';$('idle').style.display='';$('start').disabled=false;
-  $('mic').hidden=true;$('end').hidden=true;$('ptt').hidden=true;$('sugg').hidden=true;$('state').textContent='';talking=false;$('ptt').classList.remove('on');cap.style.visibility='hidden';$('audio').innerHTML='';
+  $('mic').hidden=true;$('end').hidden=true;$('unmute').hidden=true;$('ptt').hidden=true;$('sugg').hidden=true;$('state').textContent='';talking=false;$('ptt').classList.remove('on');cap.style.visibility='hidden';$('audio').innerHTML='';
   st.textContent='השיחה הסתיימה.';room=null;micOn=true;$('mic').textContent='השתקת מיקרופון';
 }
 
-$('start').addEventListener('click',start);
+$('start').addEventListener('click',()=>{ if(!room) start(); });
+$('unmute').addEventListener('click',()=>{ if(room) room.startAudio().then(()=>{$('unmute').hidden=true;}).catch(()=>{}); });
 $('sugg').addEventListener('click',e=>{const b=e.target.closest('button');if(b) ask(b.textContent);});
 const P=$('ptt');
 P.addEventListener('pointerdown',pttDown);P.addEventListener('pointerup',pttUp);P.addEventListener('pointercancel',pttUp);P.addEventListener('pointerleave',pttUp);
