@@ -173,7 +173,7 @@ async function cartesiaClone(form) {
 
   c.voice_provider = "cartesia";
   c.voice_id = voice.id;
-  c.consent = { recorded_at: new Date().toISOString(), bytes: buf.byteLength, key: `${id}--consent` };
+  c.consent = { recorded_at: new Date().toISOString(), bytes: buf.byteLength, key: `${id}--consent`, source: form.get("source") === "upload" ? "uploaded file, consent confirmed by admin" : "own recording with spoken consent" };
   c.updated_at = new Date().toISOString();
   await store.setJSON(id, c);
   return json({ ok: true, voice_id: voice.id });
