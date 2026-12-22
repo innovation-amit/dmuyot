@@ -65,6 +65,7 @@ input[type=text],select{width:100%;background:#fff;font:inherit;padding:10px 12p
 <input type="text" id="topic" maxlength="300" placeholder="למשל: איך נראתה ארץ ישראל בימיכם, ומה השתנה">
 <label for="depth">סוג השיחה</label>
 <select id="depth"><option value="deep">דיון מעמיק: כל דמות מחזיקה בעמדה שלה, מתווכחות ומביאות דוגמאות</option><option value="light">שיחה קלילה: קצרה וזורמת</option></select>
+<label class="hint"><input type="checkbox" id="noise"> סינון רעשים (לחדר רועש בלבד, צורך דקות)</label>
 <p class="hint">אם התלמידים שותקים, הדמויות ממשיכות לדבר ביניהן על הנושא, ואז פונות אליהם.</p>
 <div class="go"><button id="start" disabled>התחלת שיחה</button><span class="hint" id="pickHint">בחרו שתי דמויות</span></div>
 </section>
@@ -146,13 +147,15 @@ function speaking(list){
   $('stA').classList.toggle('speaking',[...on].some(i=>i!==B_ID&&i!==room?.localParticipant.identity&&i.startsWith('lemonslice')));
 }
 
+(function(){ const n=$('noise'); let on=new URLSearchParams(location.search).get('noise')==='1'; try{ if(!on) on=localStorage.getItem('dmuyot-noise')==='1'; }catch(e){}
+  n.checked=on; n.addEventListener('change',()=>{ try{localStorage.setItem('dmuyot-noise',n.checked?'1':'0');}catch(e){} }); })();
 async function start(){
   $('start').disabled=true;showTalk();$('status').textContent='מתחבר... (בערך 15 שניות, שתי דמויות מתחילות)';
   room=new LK.Room({adaptiveStream:true,dynacast:true});
   const r0=room; r0.startAudio().catch(()=>{});
   try{
     const res=await fetch('/api/token',{method:'POST',headers:{'Content-Type':'application/json',...(PW?{'x-admin-password':PW}:{})},
-      body:JSON.stringify({panel:picked,topic:$('topic').value.trim(),depth:$('depth').value})});
+      body:JSON.stringify({panel:picked,topic:$('topic').value.trim(),depth:$('depth').value,noise:$('noise').checked})});
     if(!res.ok) throw new Error('token '+res.status);
     const d=await res.json();
     room.on(LK.RoomEvent.TrackSubscribed,(track,pub,p)=>{

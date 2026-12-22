@@ -83,7 +83,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 <section id="talk" hidden>
 <div class="ai">דמות דיגיטלית שנוצרה בבינה מלאכותית</div>
 <div class="stage" id="stage">
-<div class="idle" id="idle"><img id="face" alt="" hidden><button id="start">התחלת שיחה</button><p>החיבור לוקח בערך 10 שניות</p><p><a href="#" id="modeSw" class="modesw"></a></p></div>
+<div class="idle" id="idle"><img id="face" alt="" hidden><button id="start">התחלת שיחה</button><p>החיבור לוקח בערך 10 שניות</p><p><a href="#" id="modeSw" class="modesw"></a></p><p><label class="modesw"><input type="checkbox" id="noise"> סינון רעשים (לחדר רועש בלבד, צורך דקות)</label></p></div>
 <video id="vid" autoplay playsinline></video>
 <video id="intro" muted playsinline preload="auto"></video>
 <div id="loop"><video id="la" muted playsinline preload="auto"></video><video id="lb" muted playsinline preload="auto"></video></div>
@@ -263,7 +263,7 @@ async function getToken(){
   const r=await fetch('/api/token',{
     method:'POST',
     headers:{'Content-Type':'application/json',...(TEST?{'x-admin-password':PW}:{})},
-    body:JSON.stringify({character:current.id,mode:TALK})
+    body:JSON.stringify({character:current.id,mode:TALK,noise:$('noise').checked})
   });
   if(!r.ok) throw new Error('token '+r.status);
   return r.json();
@@ -370,6 +370,8 @@ P.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('keydown',e=>{ if(e.code==='Space'&&!e.repeat&&room&&!$('ptt').hidden){ pttDown(e); } });
 document.addEventListener('keyup',e=>{ if(e.code==='Space'&&room){ pttUp(e); } });
 $('end').addEventListener('click',()=>room&&room.disconnect());
+(function(){ const n=$('noise'); let on=QS.get('noise')==='1'; if(QS.get('noise')==null){ try{on=localStorage.getItem('dmuyot-noise')==='1';}catch(e){} }
+  n.checked=on; n.addEventListener('change',()=>{ try{localStorage.setItem('dmuyot-noise',n.checked?'1':'0');}catch(e){} }); })();
 function modeLabel(){ $('modeSw').textContent=TALK==='free'?'מקום רועש? לעבור לשיחה בלחיצה על כפתור':'לחזור לשיחה חופשית'; }
 modeLabel();
 $('modeSw').addEventListener('click',e=>{ e.preventDefault(); if(room) return; TALK=TALK==='free'?'ptt':'free'; modeLabel(); });
