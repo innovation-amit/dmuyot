@@ -7,6 +7,7 @@
 //   POST transcribe multipart file -> {text} (ElevenLabs speech-to-text, Hebrew)
 //   POST tts     {voice_id, text, stability, similarity_boost} -> mp3 sample with those voice settings
 import { DEFAULT_TIMELINE, DEFAULT_SEARCH_DOMAINS } from "./_timeline.mjs";
+import { DEFAULT_GLOBAL_RULES } from "./_rules.mjs";
 import { characters, fail, images, isAdmin, json, listAll, settings, slug } from "./_lib.mjs";
 
 const EL = "https://api.elevenlabs.io";
@@ -23,6 +24,7 @@ export default async (req) => {
     if (action === "pronunciations") return json((await settings().get("pronunciations", { type: "json" })) || {});
     if (action === "timeline") return json(await getTimeline());
     if (action === "search_domains") return json({ domains: await getSearchDomains() });
+    if (action === "global_rules") return json(await getGlobalRules());
     if (req.method !== "POST") return fail("POST only", 405);
     if (action === "save") return save(await req.formData());
     if (action === "delete") return remove(await req.json());
@@ -32,6 +34,7 @@ export default async (req) => {
     if (action === "save_pronunciations") return savePronunciations(await req.json());
     if (action === "save_timeline") return saveTimeline(await req.json());
     if (action === "save_search_domains") return saveSearchDomains(await req.json());
+    if (action === "save_global_rules") return saveGlobalRules(await req.json());
     if (action === "add_lesson") return addLesson(await req.json());
     if (action === "delete_lesson") return deleteLesson(await req.json());
     if (action === "isolate") return isolate(await req.formData());
@@ -345,4 +348,17 @@ async function transcribe(form) {
   if (!r.ok) return fail(`ElevenLabs ${r.status}: ${text.slice(0, 300)}`, 502);
   const data = JSON.parse(text);
   return json({ text: data.text || "" });
+}
+
+// rules every character follows on top of its own (edited in the admin)
+export async function getGlobalRules() {
+  const r = await settings().get("global_rules", { type: "json" });
+  return typeof r?.text === "string" ? r : { text: DEFAULT_GLOBAL_RULES, updated_at: null, default: true };
+}
+
+async function saveGlobalRules({ text } = {}) {
+  const t = String(text ?? "").trim();
+  if (t.length > 8000) return fail("ההנחיות ארוכות מדי (יותר מ-8,000 תווים)");
+  await settings().setJSON("global_rules", { text: t, updated_at: new Date().toISOString() });
+  return json({ ok: true });
 }

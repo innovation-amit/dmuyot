@@ -1,6 +1,7 @@
 // GET /api/character?id=<id> : the full config, for the LiveKit agent only (x-agent-key header).
 import { characters, fail, isAgent, json, settings } from "./_lib.mjs";
 import { DEFAULT_TIMELINE, DEFAULT_SEARCH_DOMAINS } from "./_timeline.mjs";
+import { DEFAULT_GLOBAL_RULES } from "./_rules.mjs";
 
 export default async (req) => {
   if (!isAgent(req)) return fail("forbidden", 403);
@@ -14,8 +15,12 @@ export default async (req) => {
   const timeline = (await settings().get("timeline", { type: "json" }))?.text || DEFAULT_TIMELINE;
   const sd = await settings().get("search_domains", { type: "json" });
   const search_domains = Array.isArray(sd) && sd.length ? sd : DEFAULT_SEARCH_DOMAINS;
+  // rules for all characters, on top of each character's own (edited in the admin)
+  const gr = await settings().get("global_rules", { type: "json" });
+  const global_rules = typeof gr?.text === "string" ? gr.text : DEFAULT_GLOBAL_RULES;
   return json({
     ...c,
+    global_rules,
     search_domains,
     pronunciations,
     timeline,
