@@ -226,6 +226,13 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <label for="lived_until">עד איזו שנה חי (רק לדמות היסטורית)</label>
 <p class="hint">הדמות זוכרת את מה שקרה עד השנה הזאת כחוויה אישית, ומה שקרה אחריה היא מכירה כמי שלמד על זה. לדמות בת ימינו משאירים ריק. לפני הספירה כותבים למשל: 1273 לפנה״ס</p>
 <input type="text" id="lived_until" name="lived_until" placeholder="למשל: 1973">
+<label for="domain">מאפיין מרכזי של הדמות</label>
+<p class="hint">קובע איזה ידע הדמות מביאה לשיחה מעבר לחומרים שלה.</p>
+<select id="domain" name="domain">
+<option value="general">כללי</option>
+<option value="torah">דמות דתית: כל ארון הספרים היהודי (תנ״ך, תרגום, רש״י ושאר הפרשנים, מדרש, תלמוד)</option>
+<option value="statesman">מדינאי: מדיניות, דיפלומטיה והיסטוריה עולמית, גם אחרי ימיו</option>
+</select>
 <div class="check" style="margin-top:14px"><input type="checkbox" id="web_search"><label for="web_search" style="margin:0">אם הדמות לא יודעת משהו, היא יכולה לחפש באינטרנט</label></div>
 <p class="hint">היא תחפש רק באתרים שברשימה למטה, ותגיד "רגע, אני בודק" בזמן החיפוש (כמה שניות). מתאים בעיקר לדמויות של ימינו. לדמות היסטורית עדיף להשאיר כבוי.</p>
 <details id="sdBox">
@@ -443,7 +450,7 @@ function edit(c){
   $('keyterms').value=c?(c.keyterms||[]).join(', '):'';
   $('heygen_avatar_id').value=c?c.heygen_avatar_id||'':'';
   $('published').checked=c?Boolean(c.published):false;
-  $('web_search').checked=c?Boolean(c.web_search):false;$('gender').value=c&&c.gender==='f'?'f':'m';renderLessons(c);
+  $('web_search').checked=c?Boolean(c.web_search):false;$('domain').value=(c&&c.domain)||'general';$('gender').value=c&&c.gender==='f'?'f':'m';renderLessons(c);
   addClonedOption(c);$('voice').value=c?c.voice_id||'':'';showVerify();
   renderRecText();resetRec();
   const vs=(c&&c.voice_settings)||{};
@@ -510,6 +517,7 @@ $('form').addEventListener('submit',async e=>{
   const fd=new FormData($('form'));
   fd.set('published',$('published').checked?'true':'false');
   fd.set('web_search',$('web_search').checked?'true':'false');
+  fd.set('domain',$('domain').value);
   const srcJson=JSON.stringify(sources.map(x=>({name:x.name,text:x.text})));
   if(srcJson.length+$('knowledge_free').value.length>4.5e6){msg('יש יותר מדי חומר (מעל 4 מיליון תווים). צריך להסיר כמה מקורות','err');return;}
   fd.set('sources',srcJson);
