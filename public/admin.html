@@ -111,7 +111,8 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 .ccard a.topup{display:inline-flex;align-items:center;justify-content:center;min-height:38px;margin-top:6px;border-radius:8px;background:var(--navy);color:#fff;font-weight:800;font-size:15px;text-decoration:none}
 .ccard.red a.topup{background:var(--red)}
 .costs{margin-top:16px;border:1.5px solid var(--line);border-radius:8px;padding:14px;background:var(--soft)}
-.costs table{width:100%;border-collapse:collapse;font-size:15px}
+.costs summary{cursor:pointer;font-size:16px}
+.costs table{margin-top:10px;width:100%;border-collapse:collapse;font-size:15px}
 .costs td{padding:4px 0}.costs td:last-child{text-align:left;font-weight:800;white-space:nowrap}
 .costs tr.total td{border-top:1.5px solid var(--navy);padding-top:8px;font-size:18px}
 #msg.err{color:var(--red)}#msg.ok{color:#2f7259}
@@ -240,6 +241,13 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <textarea id="lessonText" rows="2" dir="rtl" placeholder="למשל: כשתלמיד מספר שקשה לו, קודם להגיד שזה מובן ולשאול מה קרה, ורק אחר כך לתת עצה"></textarea>
 <div class="bar"><button type="button" class="sec" id="lessonAdd">הוספת פידבק</button></div>
 </details>
+<details id="grBox">
+<summary>הנחיות ומגבלות לכל הדמויות</summary>
+<p class="hint">מה שכתוב כאן חל על כל הדמויות, בנוסף להנחיות של כל דמות. אם יש סתירה, ההנחיות כאן קובעות. שורה לכל הנחיה. השינוי נכנס לתוקף מהשיחה הבאה של כל דמות, גם בשיחה עם שתי דמויות.</p>
+<textarea id="grText" rows="10" dir="rtl" class="big"></textarea>
+<p class="hint" id="grInfo"></p>
+<div class="bar"><button type="button" class="sec" id="grSave">שמירת ההנחיות</button></div>
+</details>
 <details id="tlBox">
 <summary>ידע משותף לכל הדמויות: ציר זמן של ההיסטוריה היהודית</summary>
 <p class="hint">כל הדמויות יודעות את מה שכתוב כאן. שורה לכל אירוע, בצורה: שנה | מה קרה. לפני הספירה: 586 לפנה״ס | ... . אפשר להוסיף, למחוק ולתקן, והשינוי נכנס לתוקף מהשיחה הבאה של כל דמות.</p>
@@ -355,17 +363,16 @@ async function loadCredits(){
     return `<div class="ccard ${s.level}"><h3>${esc(s.name)}</h3><div class="plan">${esc(s.plan||'')}${s.price?' · '+money(s.price)+' לחודש':''}</div>${big?`<div class="big">${big}</div>`:''}${meter}<p>${esc(s.detail||'')}</p>${s.warn?`<p class="warnline">${esc(s.warn)}</p>`:''}${upd}<a class="topup" href="${esc(s.url)}" target="_blank" rel="noopener">הוספת כסף / קרדיטים ←</a>${TOPUP[s.id]?`<p class="plan">${esc(TOPUP[s.id])}</p>`:''}</div>`;
   }).join('');
   const m=d.month;
-  const costs=`<div class="costs"><b>עלות חודשית (צפי לסוף החודש)</b>
+  const costs=`<details class="costs"><summary><b>עלות חודשית: צפי של ${money(m.total)} לסוף החודש</b></summary>
 <p class="hint">החודש עד עכשיו: ${m.conversations} שיחות, ${m.minutes} דקות (${m.face_minutes} דקות של פנים). בקצב הזה: כ-${m.projected_minutes} דקות עד סוף החודש.</p>
 <table>
 ${(m.lines||[]).map(l=>`<tr><td>${esc(l.label)}</td><td>${money(l.usd)}</td></tr>`).join('')}
 <tr class="total"><td>סה״כ צפוי לחודש</td><td>${money(m.total)}</td></tr>
 </table>
-<p class="hint" style="margin-top:8px">כל דקת שיחה נוספת עולה בערך ${money(m.per_minute)} (פנים + מוח). שיחה עם שתי דמויות עולה כמעט כפול.</p></div>`;
+<p class="hint" style="margin-top:8px">כל דקת שיחה נוספת עולה בערך ${money(m.per_minute)} (פנים + מוח). שיחה עם שתי דמויות עולה כמעט כפול.</p></details>`;
   const sp=d.spent||{items:[]};
-  const spent=sp.items.length?`<div class="costs"><b>כמה הוצאנו עד היום (הקמה וחודש ראשון)</b><table>${sp.items.map(x=>`<tr><td>${esc(new Date(x.date).toLocaleDateString('he-IL'))} · ${esc(x.what)}</td><td>${money(x.usd)}</td></tr>`).join('')}<tr class="total"><td>סה״כ שולם עד היום</td><td>${money(sp.total)}</td></tr></table><p class="hint" style="margin-top:8px">לפי החשבוניות בכל שירות. המנויים כאן הם גם החודש הראשון של העלות החודשית.</p></div>`:'';
+  const spent=sp.items.length?`<details class="costs"><summary><b>כמה הוצאנו עד היום: ${money(sp.total)}</b></summary><table>${sp.items.map(x=>`<tr><td>${esc(new Date(x.date).toLocaleDateString('he-IL'))} · ${esc(x.what)}</td><td>${money(x.usd)}</td></tr>`).join('')}<tr class="total"><td>סה״כ שולם עד היום</td><td>${money(sp.total)}</td></tr></table><p class="hint" style="margin-top:8px">לפי החשבוניות בכל שירות. המנויים כאן הם גם החודש הראשון של העלות החודשית.</p></details>`:'';
   $('creditsBody').innerHTML='<div class="cgrid">'+cards+'</div>'+costs+spent;
-  if(al.some(a=>a.level==='red')) $('creditsBox').open=true;
 }
 $('creditsBody').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-id]');if(!b)return;
@@ -579,6 +586,17 @@ async function loadTl(){
   catch(e){msg('לא הצלחתי לטעון את ציר הזמן: '+e.message,'err');}
 }
 $('tlBox').addEventListener('toggle',()=>{if($('tlBox').open)loadTl();});
+async function loadGr(){
+  try{const t=await api('global_rules');$('grText').value=t.text||'';
+    $('grInfo').textContent=(t.default?'אלה ההנחיות ההתחלתיות, עוד לא נערכו.':'נשמר לאחרונה: '+new Date(t.updated_at).toLocaleString('he-IL'));}
+  catch(e){msg('לא הצלחתי לטעון את ההנחיות: '+e.message,'err');}
+}
+$('grBox').addEventListener('toggle',()=>{if($('grBox').open)loadGr();});
+$('grSave').addEventListener('click',async()=>{
+  try{await api('save_global_rules',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:$('grText').value})});
+    msg('נשמר. כל הדמויות יפעלו לפי ההנחיות מהשיחה הבאה','ok');loadGr();}
+  catch(e){msg('השמירה נכשלה: '+e.message,'err');}
+});
 $('tlSave').addEventListener('click',async()=>{
   const text=$('tlText').value.trim();
   const bad=text.split('\n').map(l=>l.trim()).filter(Boolean).find(l=>!/^[^|]*\d[^|]*\|.+/.test(l));

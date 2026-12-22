@@ -32,7 +32,7 @@ button.end{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2px var(--red
 .card small{display:block;padding:0 10px 12px;color:var(--mute);font-size:14px;min-height:1.5em}
 .card .num{position:absolute;top:8px;inset-inline-start:8px;background:var(--navy);color:#fff;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-weight:800}
 label{display:block;font-weight:800;margin:18px 0 6px}
-input[type=text]{width:100%;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px}
+input[type=text],select{width:100%;background:#fff;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px}
 .hint{color:var(--mute);font-size:14px;margin:4px 0 0}
 .go{margin-top:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .ai{text-align:center;opacity:.7;font-size:11.5px;margin:0 auto 6px}
@@ -63,6 +63,8 @@ input[type=text]{width:100%;font:inherit;padding:10px 12px;border:1.5px solid va
 <div class="grid" id="grid"></div>
 <label for="topic">על מה הן ידברו? (לא חובה)</label>
 <input type="text" id="topic" maxlength="300" placeholder="למשל: איך נראתה ארץ ישראל בימיכם, ומה השתנה">
+<label for="depth">סוג השיחה</label>
+<select id="depth"><option value="deep">דיון מעמיק: כל דמות מחזיקה בעמדה שלה, מתווכחות ומביאות דוגמאות</option><option value="light">שיחה קלילה: קצרה וזורמת</option></select>
 <p class="hint">אם התלמידים שותקים, הדמויות ממשיכות לדבר ביניהן על הנושא, ואז פונות אליהם.</p>
 <div class="go"><button id="start" disabled>התחלת שיחה</button><span class="hint" id="pickHint">בחרו שתי דמויות</span></div>
 </section>
@@ -150,7 +152,7 @@ async function start(){
   const r0=room; r0.startAudio().catch(()=>{});
   try{
     const res=await fetch('/api/token',{method:'POST',headers:{'Content-Type':'application/json',...(PW?{'x-admin-password':PW}:{})},
-      body:JSON.stringify({panel:picked,topic:$('topic').value.trim()})});
+      body:JSON.stringify({panel:picked,topic:$('topic').value.trim(),depth:$('depth').value})});
     if(!res.ok) throw new Error('token '+res.status);
     const d=await res.json();
     room.on(LK.RoomEvent.TrackSubscribed,(track,pub,p)=>{
