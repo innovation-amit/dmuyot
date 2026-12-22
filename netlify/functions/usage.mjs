@@ -35,8 +35,8 @@ const DEFAULTS = {
     left: 0.59, as_of: "2026-12-21T14:40:00Z", url: "https://open.higgsfield.ai/billing",
   },
   livekit: {
-    name: "LiveKit (חדר השיחה והשרת)", plan: "Build (חינם)", price: 0, quota: 1000, unit: "דקות",
-    krisp_quota: 100, used_agent: 59, used_krisp: 63, as_of: "2026-12-21T14:40:00Z", next_plan: "Ship", next_price: 50, url: "https://cloud.livekit.io/projects/p_288uq052600/settings/billing",
+    name: "LiveKit (חדר השיחה והשרת)", plan: "Ship", price: 50, quota: 5000, unit: "דקות",
+    krisp_quota: 1000, agent_over: 0.01, krisp_over: 0.0012, plan_from: "2026-12-22", used_agent: 59, used_krisp: 63, as_of: "2026-12-21T14:40:00Z", next_plan: "Ship", next_price: 50, url: "https://cloud.livekit.io/projects/p_288uq052600/settings/billing",
   },
   claude: {
     name: "Claude (הבדיקה היומית ותחזוקת המערכת)", plan: "Pro, בחשבון נפרד", price: 20, unit: "",
@@ -258,7 +258,7 @@ export default async (req) => {
     if (lv !== "green") alerts.push({ id: "higgsfield", level: lv, text: `Higgsfield API: נשארו $${left.toFixed(2)}${left < 1.6 ? ", לא מספיק לסרטון" : ""}` });
   }
 
-  // LiveKit: free plan, counted in session minutes
+  // LiveKit: Ship plan, counted in session minutes; beyond the quota it bills per minute, it does not stop
   {
     const d = b.livekit;
     // the free plan's minutes reset on the 1st; the snapshot counts only if it is from this month
@@ -270,7 +270,7 @@ export default async (req) => {
     const pct = Math.min((left / d.quota) * 100, (krispLeft / d.krisp_quota) * 100);
     services.push({
       id: "livekit", ...pick(d), quota: d.krisp_quota, unit: "דקות סינון רעשים", left: krispLeft, pct, level: level(pct), estimated: true, as_of: snap.as_of,
-      detail: `החודש: בערך ${agentUsed} מתוך ${d.quota} דקות שיחה בחינם, ו-${krispUsed} מתוך ${d.krisp_quota} דקות סינון רעשים (Krisp). סינון הרעשים ייגמר ראשון. מעבר למכסה צריך את תוכנית ${d.next_plan} ($${d.next_price} לחודש). מתאפס ב-1 לחודש.`,
+      detail: `החודש: בערך ${agentUsed} מתוך ${d.quota} דקות שיחה, ו-${krispUsed} מתוך ${d.krisp_quota} דקות סינון רעשים (רק בשיחות שסימנו בהן סינון). מעבר למכסה השיחות לא נעצרות: דקת שיחה נוספת עולה $${d.agent_over} ודקת סינון $${d.krisp_over}. מתאפס ב-1 לחודש.`,
     });
     if (pct <= 25) alerts.push({ id: "livekit", level: level(pct), text: `LiveKit: נשארו בערך ${krispLeft} דקות של סינון רעשים החודש` });
   }
@@ -301,7 +301,7 @@ export default async (req) => {
   const lsIncluded = b.lemonslice.quota / b.lemonslice.per_face_min;
   const lsExtra = Math.max(0, proj.faceMin - lsIncluded) * b.lemonslice.overage_per_min;
   const openai = proj.minutes * b.openai.per_min;
-  const lk = proj.agentMin > b.livekit.krisp_quota ? b.livekit.next_price : 0;
+  const lk = Math.max(0, proj.agentMin - b.livekit.quota) * (b.livekit.agent_over || 0.01);
   const hf = services.find((s) => s.id === "higgsfield").month_spend * factor;
   const perMinute = b.lemonslice.price / lsIncluded + b.openai.per_min; // rough variable cost of one conversation minute
 
@@ -325,7 +325,7 @@ export default async (req) => {
         { label: "OpenAI (לפי דקות שיחה)", usd: +openai.toFixed(2) },
         { label: "Higgsfield (תמונות וסרטונים)", usd: +hf.toFixed(2) },
         { label: `LemonSlice מעבר ל-${Math.round(lsIncluded)} הדקות שבמנוי`, usd: +lsExtra.toFixed(2) },
-        { label: "LiveKit (תוכנית Ship, כשעוברים 100 דקות סינון רעשים בחודש)", usd: lk },
+        { label: `LiveKit מעבר ל-${b.livekit.quota} דקות השיחה שבמנוי`, usd: +lk.toFixed(2) },
       ],
       per_minute: +perMinute.toFixed(2),
       lemonslice_included_minutes: Math.round(lsIncluded),
