@@ -90,7 +90,9 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 .credits-alert{margin:0 0 16px;padding:12px 16px;border-radius:8px;border:2px solid var(--red);background:#fff1f1;color:#8a1f1f;font-weight:800}
 .credits-alert.amber{border-color:#d9a441;background:#fff8ea;color:#7a5410}
 .credits-alert ul{margin:6px 0 0;padding-inline-start:20px;font-weight:700}
-#creditsBox{margin-bottom:20px}
+#creditsBox,#globalBox{margin-bottom:20px}
+#globalBox>summary{font-size:20px}
+#globalBox details{margin-top:12px}
 #creditsBox>summary{font-size:20px}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:14px}
 .ccard{border:1.5px solid var(--line);border-radius:8px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:6px}
@@ -139,6 +141,38 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <div id="creditsBody" class="hint">טוען...</div>
 </details>
 </section>
+<section id="globalWrap" hidden>
+<details id="globalBox" class="panel">
+<summary>הגדרות לכל הדמויות</summary>
+<p class="hint" style="margin-top:8px">מה שכאן חל על כל הדמויות יחד. הגדרות של דמות אחת נמצאות בטופס של הדמות.</p>
+<details id="grBox">
+<summary>הנחיות ומגבלות</summary>
+<p class="hint">מה שכתוב כאן חל על כל הדמויות, בנוסף להנחיות של כל דמות. אם יש סתירה, ההנחיות כאן קובעות. שורה לכל הנחיה. השינוי נכנס לתוקף מהשיחה הבאה של כל דמות, גם בשיחה עם שתי דמויות.</p>
+<textarea id="grText" rows="10" dir="rtl" class="big"></textarea>
+<p class="hint" id="grInfo"></p>
+<div class="bar"><button type="button" class="sec" id="grSave">שמירת ההנחיות</button></div>
+</details>
+<details id="tlBox">
+<summary>ציר זמן של ההיסטוריה היהודית (ידע משותף)</summary>
+<p class="hint">כל הדמויות יודעות את מה שכתוב כאן. שורה לכל אירוע, בצורה: שנה | מה קרה. לפני הספירה: 586 לפנה״ס | ... . אפשר להוסיף, למחוק ולתקן, והשינוי נכנס לתוקף מהשיחה הבאה של כל דמות.</p>
+<textarea id="tlText" rows="14" dir="rtl" class="big"></textarea>
+<p class="hint" id="tlInfo"></p>
+<div class="bar"><button type="button" class="sec" id="tlSave">שמירת ציר הזמן</button></div>
+</details>
+<details id="pronBox">
+<summary>תיקוני הגייה</summary>
+<p class="hint">מילה שהדמויות מבטאות לא נכון, ואיך לכתוב אותה בניקוד. שורה לכל מילה, בצורה: מילה = מילה בניקוד. נכנס לתוקף מהשיחה הבאה. אותיות עם גרש (שכונה ד׳, כיתה ג׳) כבר מטופלות אוטומטית.</p>
+<textarea id="pronText" rows="6" dir="rtl" placeholder="רמי = רָמִי"></textarea>
+<div class="bar"><button type="button" class="sec" id="pronSave">שמירת תיקוני הגייה</button></div>
+</details>
+<details id="sdBox">
+<summary>אתרים שמותר לחפש בהם</summary>
+<p class="hint">אתר בכל שורה, בלי https, למשל amit.org.il. כולל את כל תתי-האתרים שלו (gov.il כולל גם את knesset.gov.il).</p>
+<textarea id="sdText" rows="8" dir="ltr"></textarea>
+<div class="bar"><button type="button" class="sec" id="sdSave">שמירת רשימת האתרים</button></div>
+</details>
+</details>
+</section>
 <section class="layout" id="app" hidden>
 <aside class="panel">
 <div class="bar" style="margin:0 0 12px"><button id="new">דמות חדשה</button></div>
@@ -171,10 +205,7 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <p class="hint"><a href="#" id="personaTpl">תבנית למילוי</a></p>
 <textarea id="persona" name="persona" class="big" placeholder="למשל: אני דוד בן גוריון, ראש הממשלה הראשון של ישראל. אני ישיר, נלהב ואוהב ספרים. אני מדבר בקצרה ובביטחון, ואוהב לספר על הנגב ועל הקמת המדינה."></textarea>
 
-<label for="setting">איפה הדמות עומדת (לא חובה)</label>
-<input type="text" id="setting" name="setting" placeholder="למשל: במדבר, בספרייה. אם ריק: רקע בהיר">
-<label for="appearance">פרט במראה שחייב להישמר (לא חובה)</label>
-<input type="text" id="appearance" name="appearance" placeholder="למשל: כיפה סרוגה בצבע בז׳, משקפיים עגולים">
+
 
 <h2 class="step"><span>2</span> קול</h2>
 <label for="voice">באיזה קול הדמות מדברת</label>
@@ -196,12 +227,7 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <p id="recHint" class="rechint"></p>
 <div class="bar"><button type="button" id="recUse" disabled>יצירת הקול מההקלטה</button></div>
 </details>
-<details id="pronBox">
-<summary>תיקוני הגייה (לכל הדמויות)</summary>
-<p class="hint">מילה שהדמויות מבטאות לא נכון, ואיך לכתוב אותה בניקוד. שורה לכל מילה, בצורה: מילה = מילה בניקוד. נכנס לתוקף מהשיחה הבאה. אותיות עם גרש (שכונה ד׳, כיתה ג׳) כבר מטופלות אוטומטית.</p>
-<textarea id="pronText" rows="6" dir="rtl" placeholder="רמי = רָמִי"></textarea>
-<div class="bar"><button type="button" class="sec" id="pronSave">שמירת תיקוני הגייה</button></div>
-</details>
+
 <details id="vsBox">
 <summary>הגדרות קול</summary>
 <label for="vs_stability">יציבות: <b id="vs_stability_v"></b></label>
@@ -233,14 +259,10 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <option value="torah">דמות דתית: כל ארון הספרים היהודי (תנ״ך, תרגום, רש״י ושאר הפרשנים, מדרש, תלמוד)</option>
 <option value="statesman">מדינאי: מדיניות, דיפלומטיה והיסטוריה עולמית, גם אחרי ימיו</option>
 </select>
+<p class="hint" id="domainHint"></p>
 <div class="check" style="margin-top:14px"><input type="checkbox" id="web_search"><label for="web_search" style="margin:0">אם הדמות לא יודעת משהו, היא יכולה לחפש באינטרנט</label></div>
-<p class="hint">היא תחפש רק באתרים שברשימה למטה, ותגיד "רגע, אני בודק" בזמן החיפוש (כמה שניות). מתאים בעיקר לדמויות של ימינו. לדמות היסטורית עדיף להשאיר כבוי.</p>
-<details id="sdBox">
-<summary>אתרים שמותר לחפש בהם (לכל הדמויות)</summary>
-<p class="hint">אתר בכל שורה, בלי https, למשל amit.org.il. כולל את כל תתי-האתרים שלו (gov.il כולל גם את knesset.gov.il).</p>
-<textarea id="sdText" rows="8" dir="ltr"></textarea>
-<div class="bar"><button type="button" class="sec" id="sdSave">שמירת רשימת האתרים</button></div>
-</details>
+<p class="hint">היא תחפש רק באתרים שברשימה ב"הגדרות לכל הדמויות", ותגיד "רגע, אני בודק" בזמן החיפוש (כמה שניות). מתאים בעיקר לדמויות של ימינו. לדמות היסטורית עדיף להשאיר כבוי.</p>
+
 <details id="lessonsBox">
 <summary>מה הדמות למדה מפידבקים (<span id="lessonsCount">0</span>)</summary>
 <p class="hint">כל פידבק שנותנים לדמות נשמר כאן, והיא פועלת לפיו מהשיחה הבאה. אפשר להוסיף פידבק גם תוך כדי בדיקת הדמות. פידבק שכבר לא מתאים, מוחקים.</p>
@@ -248,23 +270,16 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 <textarea id="lessonText" rows="2" dir="rtl" placeholder="למשל: כשתלמיד מספר שקשה לו, קודם להגיד שזה מובן ולשאול מה קרה, ורק אחר כך לתת עצה"></textarea>
 <div class="bar"><button type="button" class="sec" id="lessonAdd">הוספת פידבק</button></div>
 </details>
-<details id="grBox">
-<summary>הנחיות ומגבלות לכל הדמויות</summary>
-<p class="hint">מה שכתוב כאן חל על כל הדמויות, בנוסף להנחיות של כל דמות. אם יש סתירה, ההנחיות כאן קובעות. שורה לכל הנחיה. השינוי נכנס לתוקף מהשיחה הבאה של כל דמות, גם בשיחה עם שתי דמויות.</p>
-<textarea id="grText" rows="10" dir="rtl" class="big"></textarea>
-<p class="hint" id="grInfo"></p>
-<div class="bar"><button type="button" class="sec" id="grSave">שמירת ההנחיות</button></div>
-</details>
-<details id="tlBox">
-<summary>ידע משותף לכל הדמויות: ציר זמן של ההיסטוריה היהודית</summary>
-<p class="hint">כל הדמויות יודעות את מה שכתוב כאן. שורה לכל אירוע, בצורה: שנה | מה קרה. לפני הספירה: 586 לפנה״ס | ... . אפשר להוסיף, למחוק ולתקן, והשינוי נכנס לתוקף מהשיחה הבאה של כל דמות.</p>
-<textarea id="tlText" rows="14" dir="rtl" class="big"></textarea>
-<p class="hint" id="tlInfo"></p>
-<div class="bar"><button type="button" class="sec" id="tlSave">שמירת ציר הזמן</button></div>
-</details>
+
+
 
 <h2 class="step"><span>4</span> גוף מלא ותנועה</h2>
 <div id="bodyBox" class="sub-panel">
+<label for="setting">איפה הדמות עומדת (לא חובה)</label>
+<input type="text" id="setting" name="setting" placeholder="למשל: במדבר, בספרייה. אם ריק: רקע בהיר">
+<label for="appearance">פרט במראה שחייב להישמר (לא חובה)</label>
+<input type="text" id="appearance" name="appearance" placeholder="למשל: כיפה סרוגה בצבע בז׳, משקפיים עגולים">
+
 <p id="bodyState" class="hint">נוצר לבד אחרי השמירה.</p>
 <div class="photo" id="bodyPreview" hidden><img id="fullImg" alt=""><video id="idleVid" muted loop playsinline autoplay style="width:90px;height:135px;border-radius:8px;object-fit:cover;background:var(--soft);border:1px solid var(--line)"></video></div>
 <div class="bar" style="margin-top:10px"><button type="button" class="sec" id="bodyRun">יצירת גוף מלא מחדש</button><button type="button" class="end" id="bodyStop" hidden>ביטול היצירה</button><button type="button" class="sec" id="bodyNone" hidden>להמשיך בלי גוף מלא</button></div>
@@ -342,7 +357,7 @@ async function enter(){
   try{
     all=await api('list');
     try{sessionStorage.setItem('dmuyot-pw',pw)}catch(e){}
-    $('login').hidden=true;$('app').hidden=false;
+    $('login').hidden=true;$('app').hidden=false;$('globalWrap').hidden=false;
     renderList();blank();loadVoices();loadCredits();
   }catch(e){$('loginMsg').textContent=e.message==='wrong password'?'סיסמה שגויה':e.message;}
 }
@@ -389,6 +404,13 @@ $('creditsBody').addEventListener('click',async e=>{
     const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);msg('עודכן','ok');await loadCredits();}
   catch(err){msg('העדכון נכשל: '+err.message,'err');b.disabled=false;}
 });
+function syncDomain(){
+  const st=$('domain').value==='statesman';
+  if(st) $('web_search').checked=true;
+  $('web_search').disabled=st;
+  $('domainHint').textContent=st?'מדינאי מחפש באינטרנט תמיד, ברשימת אתרים רחבה יותר.':$('domain').value==='torah'?'הדמות פותחת את המקורות היהודיים בעצמה. חיפוש באינטרנט לא נדרש בשביל זה.':'';
+}
+$('domain').addEventListener('change',syncDomain);
 $('enter').addEventListener('click',enter);
 $('pw').addEventListener('keydown',e=>{if(e.key==='Enter')enter();});
 if(pw) enter();
@@ -450,7 +472,7 @@ function edit(c){
   $('keyterms').value=c?(c.keyterms||[]).join(', '):'';
   $('heygen_avatar_id').value=c?c.heygen_avatar_id||'':'';
   $('published').checked=c?Boolean(c.published):false;
-  $('web_search').checked=c?Boolean(c.web_search):false;$('domain').value=(c&&c.domain)||'general';$('gender').value=c&&c.gender==='f'?'f':'m';renderLessons(c);
+  $('web_search').checked=c?Boolean(c.web_search):false;$('domain').value=(c&&c.domain)||'general';syncDomain();$('gender').value=c&&c.gender==='f'?'f':'m';renderLessons(c);
   addClonedOption(c);$('voice').value=c?c.voice_id||'':'';showVerify();
   renderRecText();resetRec();
   const vs=(c&&c.voice_settings)||{};
