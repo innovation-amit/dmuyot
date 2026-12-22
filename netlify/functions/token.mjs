@@ -7,7 +7,7 @@ const AGENT_NAME = "dmuyot";
 
 export default async (req) => {
   if (req.method !== "POST") return fail("POST only", 405);
-  const { character, mode, panel, topic, depth } = await req.json().catch(() => ({}));
+  const { character, mode, panel, topic, depth, noise } = await req.json().catch(() => ({}));
   const ids = Array.isArray(panel) && panel.length === 2 && panel[0] !== panel[1] ? panel.map(String) : null;
   const all = await Promise.all((ids || [character]).map((id) => id && characters().get(id, { type: "json" })));
   if (all.some((x) => !x || (!x.published && !isAdmin(req)))) return fail("unknown character", 404);
@@ -23,8 +23,8 @@ export default async (req) => {
   at.roomConfig = new RoomConfiguration({
     agents: [new RoomAgentDispatch({ agentName: AGENT_NAME, metadata: JSON.stringify(
       ids
-        ? { panel: ids, topic: String(topic || "").slice(0, 300), mode: "free", depth: depth === "light" ? "light" : "deep" }
-        : { character: c.id, mode: mode === "ptt" ? "ptt" : "free" },
+        ? { panel: ids, topic: String(topic || "").slice(0, 300), mode: "free", depth: depth === "light" ? "light" : "deep", noise: noise === true }
+        : { character: c.id, mode: mode === "ptt" ? "ptt" : "free", noise: noise === true },
     ) })],
   });
   return json({ server_url: LIVEKIT_URL, participant_token: await at.toJwt(), room });

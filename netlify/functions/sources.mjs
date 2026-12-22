@@ -79,8 +79,9 @@ async function bySearch(q) {
   const out = [];
   for (const h of d.hits?.hits || []) {
     const s = h._source || {};
-    if (!s.ref || out.some((o) => o.ref === s.ref)) continue;
-    out.push({ ref: s.heRef || s.ref, text: clean(s.exact || s.naive_lemmatizer).slice(0, 300) });
+    const r = s.heRef || s.ref;
+    if (!r || out.some((o) => o.ref === r)) continue;
+    out.push({ ref: r, text: clean(s.exact || s.naive_lemmatizer).slice(0, 300) });
     if (out.length >= 5) break;
   }
   return { found: out.length > 0, results: out };
