@@ -28,6 +28,22 @@ function show(x) {
   };
 }
 
+function cityAverage(city, list) {
+  const years = [...new Set(list.flatMap((x) => Object.keys(x.y)))].sort();
+  return {
+    city, count: list.length,
+    years: years.map((y) => {
+      const row = { year: Number(y) };
+      FIELDS.slice(1).forEach((f, i) => {
+        const v = list.map((x) => x.y[y]?.[i + 1]).filter((n) => typeof n === "number");
+        if (v.length) row[f] = Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10;
+      });
+      row["בתי ספר עם נתונים"] = list.filter((x) => x.y[y]).length;
+      return row;
+    }),
+  };
+}
+
 export default async (req) => {
   if (!isAgent(req) && !isAdmin(req)) return fail("forbidden", 403);
   const q = norm(new URL(req.url).searchParams.get("q")).slice(0, 80);
@@ -35,6 +51,13 @@ export default async (req) => {
   const words = q.split(" ").filter((w) => w.length > 1 || /\d/.test(w));
   const hits = INDEX.filter(({ key }) => words.every((w) => key.includes(w))).map(({ x }) => x);
   if (!hits.length) return json({ found: false, explain: EXPLAIN, note: "לא נמצא בית ספר כזה בנתונים. אפשר לנסות שם אחר, חלק מהשם או את העיר." });
+  // a whole city ("התמונה החינוכית של שדרות"): the average of its schools, year by year, and the list
+  const cityHits = INDEX.filter(({ x }) => norm(x.c) === q).map(({ x }) => x);
+  if (cityHits.length > 1) {
+    return json({ found: true, explain: EXPLAIN, city: cityAverage(q, cityHits),
+      schools: cityHits.map((x) => `${x.n} (סמל ${x.s})`),
+      note: "אלה ממוצעים של כל התיכונים בעיר (לא משוקללים לפי מספר התלמידים). לשאלה על בית ספר מסוים, לשאול לאיזה מהם הכוונה." });
+  }
   if (hits.length > 6) {
     return json({ found: true, explain: EXPLAIN, many: hits.length, note: "יש הרבה תוצאות. לשאול לאיזה בית ספר הכוונה.", schools: hits.slice(0, 25).map((x) => `${x.n} (${x.c})`) });
   }
