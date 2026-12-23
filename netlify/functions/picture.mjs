@@ -13,7 +13,7 @@ export default async (req) => {
   const u = new URL(API);
   Object.entries({
     action: "query", format: "json", origin: "*", generator: "search", gsrnamespace: "6", gsrlimit: "8",
-    gsrsearch: `${q} filetype:bitmap`, prop: "imageinfo", iiprop: "url|mime|extmetadata", iiurlwidth: "900",
+    gsrsearch: q, prop: "imageinfo", iiprop: "url|mime|extmetadata", iiurlwidth: "900",
   }).forEach(([k, v]) => u.searchParams.set(k, v));
   try {
     const r = await fetch(u, { headers: { "user-agent": "dmuyot-board/1.0 (innovation@amit.org.il)" } });
