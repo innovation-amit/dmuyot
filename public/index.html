@@ -65,6 +65,23 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 .sugg p{width:100%;margin:0;text-align:center;color:var(--mute);font-size:14px}
 .sugg button{min-height:38px;padding:0 14px;font-size:15px;background:#fff;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--line);font-weight:400}
 .sugg button:hover{box-shadow:inset 0 0 0 1.5px var(--navy);background:var(--soft)}
+.duo{display:flex;gap:16px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+.duo .stage{margin-inline:0}
+.board{flex:1 1 340px;max-width:560px;border:2px solid var(--navy);border-radius:8px;background:#fff;padding:14px 16px 16px;align-self:stretch;display:flex;flex-direction:column;gap:10px;animation:bin .35s ease}
+@keyframes bin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.board header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.board h3{margin:0;font-size:21px;font-weight:800}
+.board .x{min-height:34px;padding:0 12px;background:#fff;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--line);font-weight:400}
+.board ol,.board ul{margin:0;padding-inline-start:1.3em;display:grid;gap:8px;font-size:19px}
+.board img{max-width:100%;max-height:52vh;border-radius:6px;display:block;margin:0 auto;object-fit:contain}
+.board .credit{font-size:12px;color:var(--mute);text-align:center}
+.board table{border-collapse:collapse;width:100%;font-size:16px}
+.board th,.board td{border:1px solid var(--line);padding:6px 8px;text-align:start}
+.board th{background:var(--soft)}
+.board svg{width:100%;height:auto;display:block}
+.board .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mute)}
+.board .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px}
+.board .note2{font-size:14px;color:var(--mute);margin:0}
 #status{text-align:center;color:var(--mute);min-height:1.5em}
 .note{color:var(--mute);font-size:14px;text-align:center;margin-top:10px}
 .note a{color:var(--navy)}
@@ -82,6 +99,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 
 <section id="talk" hidden>
 <div class="ai">דמות דיגיטלית שנוצרה בבינה מלאכותית</div>
+<div class="duo">
 <div class="stage" id="stage">
 <div class="idle" id="idle"><img id="face" alt="" hidden><button id="start">התחלת שיחה</button><p>החיבור לוקח בערך 10 שניות</p><p><a href="#" id="modeSw" class="modesw"></a></p><p><label class="modesw"><input type="checkbox" id="noise"> סינון רעשים (לחדר רועש בלבד, צורך דקות)</label></p></div>
 <video id="vid" autoplay playsinline></video>
@@ -89,6 +107,8 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 <div id="loop"><video id="la" muted playsinline preload="auto"></video><video id="lb" muted playsinline preload="auto"></video></div>
 <video id="tr" muted playsinline preload="auto"></video>
 <div class="voice" id="voice">הפנים לא זמינות כרגע.<br>השיחה ממשיכה בקול.</div>
+</div>
+<aside class="board" id="board" hidden aria-live="polite"><header><h3 id="bTitle"></h3><button class="x" id="bClose" aria-label="סגירת הלוח">סגירה</button></header><div id="bBody"></div></aside>
 </div>
 <div class="heard" id="heard" hidden><span>הדמות שמעה:</span> <q id="heardText"></q></div>
 <div class="cap" id="cap"></div>
@@ -259,6 +279,42 @@ $('back').addEventListener('click',()=>{
   $('title').textContent='עם מי תרצו לדבר?'; $('sub').textContent='בוחרים דמות, לוחצים על הכפתור ומדברים איתה בעברית.';
 });
 
+
+// ---- the board: the character shows points, charts, tables and pictures while it talks ----
+const BC=['#14365e','#c0632a','#2f7259','#8a4fa8','#b3364a','#4d8fc9'];
+function chartSvg(d){
+  const W=520,H=300,L=46,R=14,T=14,B=46,labels=d.labels||[],series=(d.series||[]).filter(x=>x&&Array.isArray(x.values));
+  const all=series.flatMap(x=>x.values).filter(v=>typeof v==='number');
+  if(!labels.length||!all.length) return '<p class="note2">אין מספרים להציג.</p>';
+  let lo=Math.min(...all,d.ref??Infinity),hi=Math.max(...all,d.ref??-Infinity);
+  if(d.type==='bar') lo=Math.min(0,lo);
+  const pad=(hi-lo)*0.12||1; lo=d.type==='bar'&&lo>=0?0:lo-pad; hi=hi+pad;
+  const n=labels.length, x=i=>W-R-(i+0.5)*(W-L-R)/n, y=v=>T+(hi-v)*(H-T-B)/(hi-lo);
+  let g='';
+  for(let k=0;k<=4;k++){ const v=lo+(hi-lo)*k/4, yy=y(v); g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#e3e8ef"/><text x="${L-6}" y="${yy+4}" font-size="12" fill="#4c5f78" text-anchor="end">${Math.round(v*10)/10}</text>`; }
+  if(typeof d.ref==='number'){ const yy=y(d.ref); g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#4c5f78" stroke-dasharray="5 4"/><text x="${W-R}" y="${yy-5}" font-size="12" fill="#4c5f78" text-anchor="end">${esc(d.ref_label||'ממוצע')}</text>`; }
+  labels.forEach((l,i)=>{ g+=`<text x="${x(i)}" y="${H-B+20}" font-size="13" fill="#14365e" text-anchor="middle">${esc(l)}</text>`; });
+  const bw=(W-L-R)/n*0.7/Math.max(1,series.length);
+  series.forEach((sr,si)=>{ const c=BC[si%BC.length];
+    if(d.type==='bar'){ sr.values.forEach((v,i)=>{ if(typeof v!=='number')return; const cx=x(i)+((series.length-1)/2-si)*bw, y0=y(Math.max(lo,0)); g+=`<rect x="${cx-bw/2}" y="${Math.min(y(v),y0)}" width="${bw*0.92}" height="${Math.abs(y0-y(v))}" fill="${c}" rx="2"/>`; if(series.length===1) g+=`<text x="${cx}" y="${y(v)-5}" font-size="12" fill="${c}" text-anchor="middle">${v}</text>`; }); }
+    else { let path='',pen=false; sr.values.forEach((v,i)=>{ if(typeof v!=='number'){pen=false;return;} path+=(pen?'L':'M')+x(i)+' '+y(v)+' '; pen=true; g+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${c}"/>`; }); g+=`<path d="${path}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`; }
+  });
+  const leg=series.length>1||series[0]?.name?'<div class="legend">'+series.map((sr,si)=>`<span><i style="background:${BC[si%BC.length]}"></i>${esc(sr.name||'')}</span>`).join('')+'</div>':'';
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(d.title||'גרף')}">${g}</svg>${leg}`;
+}
+function showBoard(d){
+  if(!d||d.kind==='clear'){ $('board').hidden=true; return; }
+  $('bTitle').textContent=d.title||'';
+  let h='';
+  if(d.kind==='points'){ const tag=d.numbered?'ol':'ul'; h=`<${tag}>`+(d.items||[]).map(i=>`<li>${esc(i)}</li>`).join('')+`</${tag}>`; }
+  else if(d.kind==='chart') h=chartSvg(d);
+  else if(d.kind==='table') h='<table><thead><tr>'+(d.columns||[]).map(c=>`<th>${esc(c)}</th>`).join('')+'</tr></thead><tbody>'+(d.rows||[]).map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
+  else if(d.kind==='image'&&/^https:\/\/upload\.wikimedia\.org\//.test(d.url||'')) h=`<img src="${esc(d.url)}" alt="${esc(d.title||'')}"><div class="credit">${esc(d.credit||'')}</div>`;
+  if(d.note) h+=`<p class="note2">${esc(d.note)}</p>`;
+  $('bBody').innerHTML=h; $('board').hidden=!h;
+}
+$('bClose').addEventListener('click',()=>{ $('board').hidden=true; });
+
 async function getToken(){
   const r=await fetch('/api/token',{
     method:'POST',
@@ -329,6 +385,7 @@ async function start(){
         faceTimer=setTimeout(()=>{ if(vid.style.display!=='block'){ $('idle').style.display='none';$('voice').style.display='block';st.textContent=READY_TXT();liveReady=true;introPlaying=false;hideIntro(); } },8000);
       }
     });
+    room.on(LK.RoomEvent.DataReceived,(payload,p,kind,topic)=>{ if(topic!=='board')return; try{ showBoard(JSON.parse(new TextDecoder().decode(payload))); }catch(e){ console.error('board',e); } });
     room.on(LK.RoomEvent.Disconnected,(why)=>{ reset(); st.textContent='השיחה הסתיימה.'+(why!==undefined&&why!==1?' (קוד '+why+')':''); });
     room.on(LK.RoomEvent.AudioPlaybackStatusChanged,()=>{ $('unmute').hidden=room?room.canPlaybackAudio:true; });
     room.on(LK.RoomEvent.ParticipantAttributesChanged,(ch,p)=>{ if(p&&ch&&ch['lk.agent.state']){ setState(ch['lk.agent.state']); sceneState(ch['lk.agent.state']); } });
@@ -362,7 +419,7 @@ async function start(){
 }
 
 function reset(){
-  clearTimeout(faceTimer);stopLoop();
+  clearTimeout(faceTimer);stopLoop();$('board').hidden=true;
   introPlaying=false;liveReady=true;intro.style.display='none';intro.removeAttribute('src');
   vid.style.display='none';$('voice').style.display='none';$('idle').style.display='';$('start').disabled=false;
   $('mic').hidden=true;$('end').hidden=true;$('unmute').hidden=true;$('ptt').hidden=true;$('sugg').hidden=true;$('state').textContent='';talking=false;$('ptt').classList.remove('on');cap.style.visibility='hidden';$('heard').hidden=true;$('audio').innerHTML='';
