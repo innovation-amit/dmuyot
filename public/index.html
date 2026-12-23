@@ -347,7 +347,7 @@ async function start(){
   }catch(e){
     console.error(e);
     // never leave a half-open conversation behind: close it before trying again
-    try{ r0.disconnect(); }catch(_){}
+    try{ r0.removeAllListeners(LK.RoomEvent.Disconnected); r0.disconnect(); }catch(_){}
     st.textContent=e&&e.message==='mic'?'צריך לאשר גישה למיקרופון בדפדפן, ואז לנסות שוב. ('+(e.detail||'')+')':'החיבור נכשל. נסו שוב בעוד רגע. ('+String(e&&(e.message||e.name)||e).slice(0,80)+')';$('start').disabled=false;
     introPlaying=false;liveReady=true;room=null;hideIntro();$('idle').style.display='';
   }
