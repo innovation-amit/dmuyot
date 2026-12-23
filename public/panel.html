@@ -75,6 +75,7 @@ input[type=text],select{width:100%;background:#fff;font:inherit;padding:10px 12p
 .board .x{min-height:34px;padding:0 12px;background:#fff;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--line);font-weight:400}
 .board ol,.board ul{margin:0;padding-inline-start:1.3em;display:grid;gap:8px;font-size:19px}
 .board img{max-width:100%;max-height:52vh;border-radius:6px;display:block;margin:0 auto;object-fit:contain}
+.board .credit a{color:inherit}
 .board .credit{font-size:12px;color:var(--mute);text-align:center}
 .board table{border-collapse:collapse;width:100%;font-size:16px}
 .board th,.board td{border:1px solid var(--line);padding:6px 8px;text-align:start}
@@ -207,7 +208,7 @@ function boardHtml(d){
   if(d.kind==='points'){ const tag=d.numbered?'ol':'ul'; h=`<${tag}>`+(d.items||[]).map((i,k)=>`<li style="animation-delay:${(0.45+k*0.4).toFixed(2)}s">${esc(i)}</li>`).join('')+`</${tag}>`; }
   else if(d.kind==='chart') h=chartSvg(d);
   else if(d.kind==='table') h='<table><thead><tr>'+(d.columns||[]).map(c=>`<th>${esc(c)}</th>`).join('')+'</tr></thead><tbody>'+(d.rows||[]).map((r,k)=>`<tr style="animation-delay:${(0.4+k*0.22).toFixed(2)}s">`+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
-  else if(d.kind==='image'&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(d.url||'')) h=`<div class="imgbox"><img src="${esc(d.url)}" alt="${esc(d.title||'')}" onload="setTimeout(()=>this.classList.add('ok'),250)"></div><div class="credit">${esc(d.credit||'')}</div>`;
+  else if(d.kind==='image'&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(d.url||'')) h=`<div class="imgbox"><img src="${esc(d.url)}" alt="${esc(d.title||'')}" onload="setTimeout(()=>this.classList.add('ok'),250)"></div><div class="credit">${/^https:\/\/commons\.wikimedia\.org\//.test(d.link||'')?`<a href="${esc(d.link)}" target="_blank" rel="noopener">${esc(d.credit||'Wikimedia Commons')}</a>`:esc(d.credit||'')}</div>`;
   if(h&&d.note) h+=`<p class="note2" style="animation:fadein .8s ease 1.2s both">${esc(d.note)}</p>`;
   return h;
 }
