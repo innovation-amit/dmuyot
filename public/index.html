@@ -65,10 +65,28 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 .sugg p{width:100%;margin:0;text-align:center;color:var(--mute);font-size:14px}
 .sugg button{min-height:38px;padding:0 14px;font-size:15px;background:#fff;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--line);font-weight:400}
 .sugg button:hover{box-shadow:inset 0 0 0 1.5px var(--navy);background:var(--soft)}
-.duo{display:flex;gap:16px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+.duo{display:flex;column-gap:0;row-gap:16px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
 .duo .stage{margin-inline:0}
-.board{flex:1 1 340px;max-width:560px;border:2px solid var(--navy);border-radius:8px;background:#fff;padding:14px 16px 16px;align-self:center;display:flex;flex-direction:column;gap:10px;animation:bin .35s ease}
-@keyframes bin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.board{flex:0 1 0;max-width:0;max-height:0;opacity:0;overflow:hidden;border:2px solid transparent;border-radius:8px;background:#fff;padding:0;align-self:center;display:flex;flex-direction:column;gap:10px;
+  transform:translateX(-18px) scale(.98);transition:margin 1.1s cubic-bezier(.22,.7,.2,1),flex-basis 1.1s cubic-bezier(.22,.7,.2,1),max-width 1.1s cubic-bezier(.22,.7,.2,1),max-height 1.1s cubic-bezier(.22,.7,.2,1),padding 1.1s cubic-bezier(.22,.7,.2,1),border-color .8s ease,opacity .7s ease .35s,transform 1s cubic-bezier(.22,.7,.2,1) .25s}
+.board.on{margin-inline-start:16px;flex-basis:380px;max-width:560px;max-height:1400px;opacity:1;border-color:var(--navy);padding:14px 16px 16px;transform:none}
+.board.on.closing{opacity:0;transform:translateX(-12px) scale(.98);transition:opacity .45s ease,transform .5s ease}
+#bBody{transition:opacity .35s ease,transform .35s ease}
+#bBody.swap{opacity:0;transform:translateY(6px)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes kb{from{transform:scale(1.07)}to{transform:scale(1)}}
+.board li,.board tbody tr{opacity:0;animation:rise .7s cubic-bezier(.22,.7,.2,1) forwards}
+.board h3{animation:fadein .6s ease both}
+.board svg .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.6s cubic-bezier(.45,.05,.3,1) forwards}
+.board svg .dot,.board svg .lbl{opacity:0;animation:fadein .5s ease forwards}
+.board svg .bar{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0);animation:grow .9s cubic-bezier(.22,.7,.2,1) forwards}
+.board .imgbox{overflow:hidden;border-radius:6px}
+.board .imgbox img{opacity:0;transition:opacity 1s ease}
+.board .imgbox img.ok{opacity:1;animation:kb 7s ease-out forwards}
+@media (prefers-reduced-motion:reduce){.board li,.board tbody tr,.board svg .dot,.board svg .lbl,.board .imgbox img{opacity:1!important}.board svg .ln{stroke-dashoffset:0}.board svg .bar{transform:none}}
 .board header{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .board h3{margin:0;font-size:21px;font-weight:800}
 .board .x{min-height:34px;padding:0 12px;background:#fff;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--line);font-weight:400}
@@ -108,7 +126,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 <video id="tr" muted playsinline preload="auto"></video>
 <div class="voice" id="voice">הפנים לא זמינות כרגע.<br>השיחה ממשיכה בקול.</div>
 </div>
-<aside class="board" id="board" hidden aria-live="polite"><header><h3 id="bTitle"></h3><button class="x" id="bClose" aria-label="סגירת הלוח">סגירה</button></header><div id="bBody"></div></aside>
+<aside class="board" id="board" aria-live="polite" aria-hidden="true"><header><h3 id="bTitle"></h3><button class="x" id="bClose" aria-label="סגירת הלוח">סגירה</button></header><div id="bBody"></div></aside>
 </div>
 <div class="heard" id="heard" hidden><span>הדמות שמעה:</span> <q id="heardText"></q></div>
 <div class="cap" id="cap"></div>
@@ -295,25 +313,38 @@ function chartSvg(d){
   if(typeof d.ref==='number'){ const yy=y(d.ref); g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#4c5f78" stroke-dasharray="5 4"/><text x="${W-R}" y="${yy-5}" font-size="12" fill="#4c5f78" text-anchor="end">${esc(d.ref_label||'ממוצע')}</text>`; }
   labels.forEach((l,i)=>{ g+=`<text x="${x(i)}" y="${H-B+20}" font-size="13" fill="#14365e" text-anchor="middle">${esc(l)}</text>`; });
   const bw=(W-L-R)/n*0.7/Math.max(1,series.length);
+  let dots='';
   series.forEach((sr,si)=>{ const c=BC[si%BC.length];
-    if(d.type==='bar'){ sr.values.forEach((v,i)=>{ if(typeof v!=='number')return; const cx=x(i)+((series.length-1)/2-si)*bw, y0=y(Math.max(lo,0)); g+=`<rect x="${cx-bw/2}" y="${Math.min(y(v),y0)}" width="${bw*0.92}" height="${Math.abs(y0-y(v))}" fill="${c}" rx="2"/>`; if(series.length===1) g+=`<text x="${cx}" y="${y(v)-5}" font-size="12" fill="${c}" text-anchor="middle">${v}</text>`; }); }
-    else { let path='',pen=false; sr.values.forEach((v,i)=>{ if(typeof v!=='number'){pen=false;return;} path+=(pen?'L':'M')+x(i)+' '+y(v)+' '; pen=true; g+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${c}"/>`; }); g+=`<path d="${path}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`; }
+    if(d.type==='bar'){ sr.values.forEach((v,i)=>{ if(typeof v!=='number')return; const cx=x(i)+((series.length-1)/2-si)*bw, y0=y(Math.max(lo,0)); const dl=(0.5+i*0.18+si*0.08).toFixed(2); g+=`<rect class="bar" style="animation-delay:${dl}s" x="${cx-bw/2}" y="${Math.min(y(v),y0)}" width="${bw*0.92}" height="${Math.abs(y0-y(v))}" fill="${c}" rx="2"/>`; if(series.length===1) g+=`<text class="lbl" style="animation-delay:${(+dl+0.6).toFixed(2)}s" x="${cx}" y="${y(v)-5}" font-size="12" fill="${c}" text-anchor="middle">${v}</text>`; }); }
+    else { let path='',pen=false; sr.values.forEach((v,i)=>{ if(typeof v!=='number'){pen=false;return;} path+=(pen?'L':'M')+x(i)+' '+y(v)+' '; pen=true; dots+=`<circle class="dot" style="animation-delay:${(0.6+si*0.45+i*1.4/Math.max(1,n-1)).toFixed(2)}s" cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${c}"/>`; }); g+=`<path class="ln" pathLength="1" style="animation-delay:${(0.5+si*0.45).toFixed(2)}s" d="${path}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`+dots; dots=''; }
   });
   const leg=series.length>1||series[0]?.name?'<div class="legend">'+series.map((sr,si)=>`<span><i style="background:${BC[si%BC.length]}"></i>${esc(sr.name||'')}</span>`).join('')+'</div>':'';
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(d.title||'גרף')}">${g}</svg>${leg}`;
 }
-function showBoard(d){
-  if(!d||d.kind==='clear'){ $('board').hidden=true; return; }
-  $('bTitle').textContent=d.title||'';
+let boardT=null;
+function boardHtml(d){
   let h='';
-  if(d.kind==='points'){ const tag=d.numbered?'ol':'ul'; h=`<${tag}>`+(d.items||[]).map(i=>`<li>${esc(i)}</li>`).join('')+`</${tag}>`; }
+  if(d.kind==='points'){ const tag=d.numbered?'ol':'ul'; h=`<${tag}>`+(d.items||[]).map((i,k)=>`<li style="animation-delay:${(0.45+k*0.4).toFixed(2)}s">${esc(i)}</li>`).join('')+`</${tag}>`; }
   else if(d.kind==='chart') h=chartSvg(d);
-  else if(d.kind==='table') h='<table><thead><tr>'+(d.columns||[]).map(c=>`<th>${esc(c)}</th>`).join('')+'</tr></thead><tbody>'+(d.rows||[]).map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
-  else if(d.kind==='image'&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(d.url||'')) h=`<img src="${esc(d.url)}" alt="${esc(d.title||'')}"><div class="credit">${esc(d.credit||'')}</div>`;
-  if(d.note) h+=`<p class="note2">${esc(d.note)}</p>`;
-  $('bBody').innerHTML=h; $('board').hidden=!h;
+  else if(d.kind==='table') h='<table><thead><tr>'+(d.columns||[]).map(c=>`<th>${esc(c)}</th>`).join('')+'</tr></thead><tbody>'+(d.rows||[]).map((r,k)=>`<tr style="animation-delay:${(0.4+k*0.22).toFixed(2)}s">`+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
+  else if(d.kind==='image'&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(d.url||'')) h=`<div class="imgbox"><img src="${esc(d.url)}" alt="${esc(d.title||'')}" onload="setTimeout(()=>this.classList.add('ok'),250)"></div><div class="credit">${esc(d.credit||'')}</div>`;
+  if(h&&d.note) h+=`<p class="note2" style="animation:fadein .8s ease 1.2s both">${esc(d.note)}</p>`;
+  return h;
 }
-$('bClose').addEventListener('click',()=>{ $('board').hidden=true; });
+function closeBoard(){
+  const b=$('board'); if(!b.classList.contains('on')) return;
+  clearTimeout(boardT); b.classList.add('closing');
+  boardT=setTimeout(()=>{ b.classList.remove('on','closing'); b.setAttribute('aria-hidden','true'); },480);
+}
+function showBoard(d){
+  if(!d||d.kind==='clear'){ closeBoard(); return; }
+  const h=boardHtml(d); if(!h) return;
+  const b=$('board'), body=$('bBody'), fill=()=>{ $('bTitle').textContent=d.title||''; body.innerHTML=h; body.classList.remove('swap'); };
+  clearTimeout(boardT); b.classList.remove('closing');
+  if(b.classList.contains('on')){ body.classList.add('swap'); boardT=setTimeout(fill,360); }   // already open: soft crossfade
+  else { fill(); b.setAttribute('aria-hidden','false'); requestAnimationFrame(()=>requestAnimationFrame(()=>b.classList.add('on'))); }
+}
+$('bClose').addEventListener('click',closeBoard);
 
 async function getToken(){
   const r=await fetch('/api/token',{
@@ -419,7 +450,7 @@ async function start(){
 }
 
 function reset(){
-  clearTimeout(faceTimer);stopLoop();$('board').hidden=true;
+  clearTimeout(faceTimer);stopLoop();closeBoard();
   introPlaying=false;liveReady=true;intro.style.display='none';intro.removeAttribute('src');
   vid.style.display='none';$('voice').style.display='none';$('idle').style.display='';$('start').disabled=false;
   $('mic').hidden=true;$('end').hidden=true;$('unmute').hidden=true;$('ptt').hidden=true;$('sugg').hidden=true;$('state').textContent='';talking=false;$('ptt').classList.remove('on');cap.style.visibility='hidden';$('heard').hidden=true;$('audio').innerHTML='';
