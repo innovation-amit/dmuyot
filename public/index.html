@@ -384,9 +384,12 @@ async function pttUp(e){
 }
 function showCaption(t){
   t=t.replace(/[\u0591-\u05C7]/g,'').replace(/\s*[\u2014\u2013]\s*/g,', ').replace(/\s+/g,' ').replace(/,\s*([,.?!])/g,'$1').trim();
+  if(t.length>170){ const cut=t.indexOf(' ',t.length-160); t='…'+t.slice(cut>0?cut+1:t.length-160); }   // long answers: keep the words being said now
   cap.textContent=t;cap.style.visibility='visible';
-  clearTimeout(capTimer);capTimer=setTimeout(()=>cap.style.visibility='hidden',6000);
+  clearTimeout(capTimer); if(agentState!=='speaking') capTimer=setTimeout(()=>cap.style.visibility='hidden',4000);
 }
+let agentState='';
+function capFollow(k){ agentState=k; clearTimeout(capTimer); if(k!=='speaking') capTimer=setTimeout(()=>cap.style.visibility='hidden',2500); }
 
 const MIC_HELP=(e)=>{ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent); const crios=/CriOS/.test(navigator.userAgent);
   return 'כדי לדבר עם הדמות צריך לאשר גישה למיקרופון. '+(ios?('באייפון: הגדרות, אפליקציות, '+(crios?'Chrome':'Safari')+', להדליק מיקרופון, ואז לרענן את הדף.'):'לוחצים על סמל המנעול ליד כתובת האתר, מאשרים מיקרופון ומרעננים.')+' ('+String(e&&(e.name||e.message)||e).slice(0,40)+')'; };
@@ -419,7 +422,7 @@ async function start(){
     room.on(LK.RoomEvent.DataReceived,(payload,p,kind,topic)=>{ if(topic!=='board')return; try{ showBoard(JSON.parse(new TextDecoder().decode(payload))); }catch(e){ console.error('board',e); } });
     room.on(LK.RoomEvent.Disconnected,(why)=>{ reset(); st.textContent='השיחה הסתיימה.'+(why!==undefined&&why!==1?' (קוד '+why+')':''); });
     room.on(LK.RoomEvent.AudioPlaybackStatusChanged,()=>{ $('unmute').hidden=room?room.canPlaybackAudio:true; });
-    room.on(LK.RoomEvent.ParticipantAttributesChanged,(ch,p)=>{ if(p&&ch&&ch['lk.agent.state']){ setState(ch['lk.agent.state']); sceneState(ch['lk.agent.state']); } });
+    room.on(LK.RoomEvent.ParticipantAttributesChanged,(ch,p)=>{ if(p&&ch&&ch['lk.agent.state']){ setState(ch['lk.agent.state']); sceneState(ch['lk.agent.state']); capFollow(ch['lk.agent.state']); } });
     room.registerTextStreamHandler('lk.transcription',async(reader,info)=>{
       if(info.identity===room.localParticipant.identity){
         // what the character heard from the student, so you can tell if it understood
