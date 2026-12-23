@@ -227,6 +227,31 @@ function showBoard(d){
 }
 $('bClose').addEventListener('click',closeBoard);
 
+// The picture is looked up here, in the visitor's browser: Wikimedia answers browsers reliably,
+// while requests from cloud servers are often turned away. The character asks for it over RPC.
+async function commonsPicture(q){
+  const u=new URL('https://commons.wikimedia.org/w/api.php');
+  Object.entries({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'10',gsrsearch:q,prop:'imageinfo',iiprop:'url|mime|extmetadata',iiurlwidth:'900'}).forEach(([k,v])=>u.searchParams.set(k,v));
+  const d=await fetch(u).then(r=>r.json());
+  const strip=t=>String(t||'').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
+  for(const p of Object.values(d.query?.pages||{}).sort((a,b)=>a.index-b.index)){
+    const ii=p.imageinfo?.[0]; if(!ii||!/image\/(jpeg|png)/.test(ii.mime||'')) continue;
+    const m=ii.extmetadata||{};
+    const credit=[strip(m.Artist?.value),strip(m.LicenseShortName?.value)].filter(Boolean).join(', ').slice(0,140);
+    return {url:ii.thumburl||ii.url,link:ii.descriptionurl||'',credit:(credit?credit+', ':'')+'Wikimedia Commons',file:p.title.replace(/^File:/,''),about:strip(m.ImageDescription?.value).slice(0,300)};
+  }
+  return null;
+}
+function boardRpc(r){
+  r.localParticipant.registerRpcMethod('board_picture',async(data)=>{
+    try{ const q=JSON.parse(data.payload||'{}'); const pic=await commonsPicture(String(q.query||'').slice(0,120));
+      if(!pic) return JSON.stringify({found:false});
+      showBoard({kind:'image',title:q.title||'',url:pic.url,credit:pic.credit,link:pic.link});
+      return JSON.stringify({found:true,file:pic.file,about:pic.about});
+    }catch(e){ return JSON.stringify({found:false,error:String(e).slice(0,100)}); }
+  });
+}
+
 function speaking(list){
   const on=new Set(list.map(p=>p.identity));
   $('stB').classList.toggle('speaking',on.has(B_ID));
@@ -263,6 +288,7 @@ async function start(){
       } else if(track.kind==='audio'){ $('audio').appendChild(track.attach()); }
     });
     room.on(LK.RoomEvent.ActiveSpeakersChanged,speaking);
+    try{ boardRpc(room); }catch(e){ console.error('board rpc',e); }
     room.on(LK.RoomEvent.DataReceived,(payload,p,kind,topic)=>{ if(topic!=='board')return; try{ showBoard(JSON.parse(new TextDecoder().decode(payload))); }catch(e){ console.error('board',e); } });
     room.on(LK.RoomEvent.Disconnected,reset);
     room.on(LK.RoomEvent.AudioPlaybackStatusChanged,()=>{ $('unmute').hidden=room?room.canPlaybackAudio:true; });
