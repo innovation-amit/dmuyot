@@ -149,11 +149,19 @@ function speaking(list){
 
 (function(){ const n=$('noise'); let on=new URLSearchParams(location.search).get('noise')==='1'; try{ if(!on) on=localStorage.getItem('dmuyot-noise')==='1'; }catch(e){}
   n.checked=on; n.addEventListener('change',()=>{ try{localStorage.setItem('dmuyot-noise',n.checked?'1':'0');}catch(e){} }); })();
+const MIC_HELP=(e)=>{ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent); const crios=/CriOS/.test(navigator.userAgent);
+  return 'כדי לדבר עם הדמות צריך לאשר גישה למיקרופון. '+(ios?('באייפון: הגדרות, אפליקציות, '+(crios?'Chrome':'Safari')+', להדליק מיקרופון, ואז לרענן את הדף.'):'לוחצים על סמל המנעול ליד כתובת האתר, מאשרים מיקרופון ומרעננים.')+' ('+String(e&&(e.name||e.message)||e).slice(0,40)+')'; };
+async function askMic(){ // ask for the microphone right at the tap, so the browser always shows its question
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('mic'),{detail:'no mediaDevices'});
+  try{ const s=await navigator.mediaDevices.getUserMedia({audio:MIC}); s.getTracks().forEach(t=>t.stop()); }
+  catch(e){ throw Object.assign(new Error('mic'),{detail:String(e&&(e.name||e.message)||e)}); }
+}
 async function start(){
   $('start').disabled=true;showTalk();$('status').textContent='מתחבר... (בערך 15 שניות, שתי דמויות מתחילות)';
   room=new LK.Room({adaptiveStream:true,dynacast:true});
   const r0=room; r0.startAudio().catch(()=>{});
   try{
+    await askMic();
     const res=await fetch('/api/token',{method:'POST',headers:{'Content-Type':'application/json',...(PW?{'x-admin-password':PW}:{})},
       body:JSON.stringify({panel:picked,topic:$('topic').value.trim(),depth:$('depth').value,noise:$('noise').checked})});
     if(!res.ok) throw new Error('token '+res.status);
@@ -185,9 +193,9 @@ async function start(){
     setTimeout(()=>{ if(room&&$('vidA').style.display!=='block'&&$('vidB').style.display!=='block') $('status').textContent='הפנים עוד נטענות. השיחה כבר עובדת בקול.'; },20000);
   }catch(e){
     console.error(e);
-    try{ r0.disconnect(); }catch(_){}
+    try{ r0.removeAllListeners(LK.RoomEvent.Disconnected); r0.disconnect(); }catch(_){}
     room=null;$('start').disabled=false;
-    $('status').textContent=e&&e.message==='mic'?'צריך לאשר גישה למיקרופון בדפדפן, ואז לנסות שוב.':'החיבור נכשל. נסו שוב בעוד רגע.';
+    $('status').textContent=e&&e.message==='mic'?MIC_HELP(e.detail):'החיבור נכשל. נסו שוב בעוד רגע. ('+String(e&&(e.message||e.name)||e).slice(0,80)+')';
   }
 }
 function reset(){

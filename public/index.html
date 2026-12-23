@@ -301,6 +301,13 @@ function showCaption(t){
   clearTimeout(capTimer);capTimer=setTimeout(()=>cap.style.visibility='hidden',6000);
 }
 
+const MIC_HELP=(e)=>{ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent); const crios=/CriOS/.test(navigator.userAgent);
+  return 'כדי לדבר עם הדמות צריך לאשר גישה למיקרופון. '+(ios?('באייפון: הגדרות, אפליקציות, '+(crios?'Chrome':'Safari')+', להדליק מיקרופון, ואז לרענן את הדף.'):'לוחצים על סמל המנעול ליד כתובת האתר, מאשרים מיקרופון ומרעננים.')+' ('+String(e&&(e.name||e.message)||e).slice(0,40)+')'; };
+async function askMic(){ // ask for the microphone right at the tap, so the browser always shows its question
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('mic'),{detail:'no mediaDevices'});
+  try{ const s=await navigator.mediaDevices.getUserMedia({audio:MIC}); s.getTracks().forEach(t=>t.stop()); }
+  catch(e){ throw Object.assign(new Error('mic'),{detail:String(e&&(e.name||e.message)||e)}); }
+}
 async function start(){
   $('start').disabled=true;st.textContent='מתחבר...';
   playIntro();
@@ -309,6 +316,7 @@ async function start(){
   const r0=room;
   r0.startAudio().catch(()=>{});
   try{
+    await askMic();
     const d=await getToken();
     room.on(LK.RoomEvent.TrackSubscribed,(track)=>{
       if(track.kind==='video'){
@@ -348,7 +356,7 @@ async function start(){
     console.error(e);
     // never leave a half-open conversation behind: close it before trying again
     try{ r0.removeAllListeners(LK.RoomEvent.Disconnected); r0.disconnect(); }catch(_){}
-    st.textContent=e&&e.message==='mic'?'צריך לאשר גישה למיקרופון בדפדפן, ואז לנסות שוב. ('+(e.detail||'')+')':'החיבור נכשל. נסו שוב בעוד רגע. ('+String(e&&(e.message||e.name)||e).slice(0,80)+')';$('start').disabled=false;
+    st.textContent=e&&e.message==='mic'?MIC_HELP(e.detail):'החיבור נכשל. נסו שוב בעוד רגע. ('+String(e&&(e.message||e.name)||e).slice(0,80)+')';$('start').disabled=false;
     introPlaying=false;liveReady=true;room=null;hideIntro();$('idle').style.display='';
   }
 }
