@@ -231,10 +231,13 @@ $('bClose').addEventListener('click',closeBoard);
 // while requests from cloud servers are often turned away. The character asks for it over RPC.
 async function commonsPicture(q){
   const u=new URL('https://commons.wikimedia.org/w/api.php');
-  Object.entries({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'10',gsrsearch:q,prop:'imageinfo',iiprop:'url|mime|extmetadata',iiurlwidth:'900'}).forEach(([k,v])=>u.searchParams.set(k,v));
+  Object.entries({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'10',gsrsearch:q,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:'900'}).forEach(([k,v])=>u.searchParams.set(k,v));
   const d=await fetch(u).then(r=>r.json());
   const strip=t=>String(t||'').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
-  for(const p of Object.values(d.query?.pages||{}).sort((a,b)=>a.index-b.index)){
+  const pages=Object.values(d.query?.pages||{}).sort((a,b)=>a.index-b.index);
+  // prefer pictures big enough to read on the board; a small one only if nothing else came up
+  pages.sort((a,b)=>((a.imageinfo?.[0]?.width||0)<500)-((b.imageinfo?.[0]?.width||0)<500));
+  for(const p of pages){
     const ii=p.imageinfo?.[0]; if(!ii||!/image\/(jpeg|png)/.test(ii.mime||'')) continue;
     const m=ii.extmetadata||{};
     const credit=[strip(m.Artist?.value),strip(m.LicenseShortName?.value)].filter(Boolean).join(', ').slice(0,140);
