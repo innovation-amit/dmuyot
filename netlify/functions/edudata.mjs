@@ -27,7 +27,7 @@ const TOPICS = {
 const FIN = { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" };
 export const norm = (t) => String(t || "").replace(/["'״׳`’\u0591-\u05C7]/g, "").replace(/[\-–־.,()\/|]/g, " ")
   .replace(/יי/g, "י").replace(/וו/g, "ו").replace(/[ךםןףץ]/g, (c) => FIN[c]).replace(/\s+/g, " ").trim();
-const S = Object.entries(D.schools).map(([id, v]) => ({ id, name: v[0], city: v[1], owner: v[2], sup: v[3], sector: v[4], stage: v[5], old: v[6] || null, also: v[7] || [] }));
+const S = Object.entries(D.schools).map(([id, v]) => ({ id, name: v[0], city: v[1], owner: v[2], sup: v[3], sector: v[4], stage: v[5], old: v[6] || null, also: (v[7] || []).filter((a) => a && a !== "None") }));
 const BY = new Map(S.map((x) => [x.id, x]));
 for (const x of S) {
   x.names = [x.name, ...x.also].map(norm);
@@ -39,13 +39,15 @@ for (const x of S) {
   if (x.owner) OWNERS.set(norm(x.owner), x.owner);
   for (const o of Object.values(x.old || {})) { if (o[0]) CITIES.set(norm(o[0]), o[0]); if (o[1]) OWNERS.set(norm(o[1]), o[1]); }
 }
-const CITY_ALIAS = { "תל אביב": "תל אביב-יפו", "תל אביב יפו": "תל אביב-יפו", "יפו": "תל אביב-יפו", "מודיעין": "מודיעין מכבים רעות", "נצרת עילית": "נוף הגליל", "יהוד": "יהוד נווה אפרים", "בנימין": "מטה בנימין" };
+const CITY_ALIAS = { "תל אביב": "תל אביב-יפו", "תל אביב יפו": "תל אביב-יפו", "יפו": "תל אביב-יפו", "מודיעין": "מודיעין מכבים רעות", "נצרת עילית": "נוף הגליל", "יהוד": "יהוד נווה אפרים", "בנימין": "מטה בנימין",
+  "תא": "תל אביב-יפו", "ראשלצ": "ראשון לציון", "ראשון": "ראשון לציון", "פת": "פתח תקוה", "כפס": "כפר סבא", "בש": "באר שבע", "רג": "רמת גן", "יקנעם": "יקנעם עילית", "חצור": "חצור הגלילית", "מעלות": "מעלות-תרשיחא", "סכנין": "סח'נין" };
 for (const [a, c] of Object.entries(CITY_ALIAS)) if (CITIES.has(norm(c))) CITIES.set(norm(a), CITIES.get(norm(c)));
-const NET_ALIAS = { "אמית": 'נשי "אמית"', "נשי אמית": 'נשי "אמית"', "אורט": "רשת אורט", "עמל": "רשת עמל", "דרכא": "דרכא בתי-ספר", "עתיד": 'עתיד רשת חינוך ובתי ספר בע"מ', "בני עקיבא": "מרכז ישיבות בני עקיבא", "ישיבות בני עקיבא": "מרכז ישיבות בני עקיבא", "ברנקו וייס": "מכון ברנקו וייס", "צביה": "צביה רשת חינוכית תורנית", "חבד": 'רשת חב"ד בארץ הקודש', "החינוך העצמאי": "מרכז החינוך העצמאי", "מעין החינוך התורני": "מעין החינוך התורני" };
+const NET_ALIAS = { "אמית": 'נשי "אמית"', "נשי אמית": 'נשי "אמית"', "אורט": "רשת אורט", "אורט ישראל": "רשת אורט", "עמל": "רשת עמל", "דרכא": "דרכא בתי-ספר", "עתיד": 'עתיד רשת חינוך ובתי ספר בע"מ', "בני עקיבא": "מרכז ישיבות בני עקיבא", "ישיבות בני עקיבא": "מרכז ישיבות בני עקיבא", "ברנקו וייס": "מכון ברנקו וייס", "צביה": "צביה רשת חינוכית תורנית", "חבד": 'רשת חב"ד בארץ הקודש', "החינוך העצמאי": "מרכז החינוך העצמאי", "מעין החינוך התורני": "מעין החינוך התורני" };
 const NETS = new Map();
 for (const [a, o] of Object.entries(NET_ALIAS)) if (OWNERS.has(norm(o))) NETS.set(norm(a), OWNERS.get(norm(o)));
-const NATION = new Set(["", "ארצי", "ארצית", "ישראל", "הארץ", "כל הארץ", "המדינה", "כל בתי הספר", "ממוצע ארצי"].map(norm));
-const GROUPS = new Map(Object.entries({ "ממלכתי": ["sup", "ממלכתי"], "ממלכתי דתי": ["sup", "ממלכתי דתי"], "חרדי": ["sup", "חרדי"], "יהודי": ["sector", "יהודי"], "ערבי": ["sector", "ערבי"], "בדואי": ["sector", "בדואי"], "דרוזי": ["sector", "דרוזי"] }).map(([k, v]) => [norm(k), v]));
+const NATION = new Set(["", "ארצי", "ארצית", "ישראל", "הארץ", "כל הארץ", "המדינה", "כל בתי הספר", "ממוצע ארצי", "הממוצע הארצי", "בארץ", "בכל הארץ", "בישראל", "מדינת ישראל", "ארץ"].map(norm));
+const GROUPS = new Map(Object.entries({ "ממלכתי": ["sup", "ממלכתי"], "ממלכתי דתי": ["sup", "ממלכתי דתי"], "חרדי": ["sup", "חרדי"], "יהודי": ["sector", "יהודי"], "ערבי": ["sector", "ערבי"], "בדואי": ["sector", "בדואי"], "דרוזי": ["sector", "דרוזי"],
+  "חרדים": ["sup", "חרדי"], "דתי": ["sup", "ממלכתי דתי"], "ממד": ["sup", "ממלכתי דתי"], "יהודים": ["sector", "יהודי"], "ערבים": ["sector", "ערבי"], "בדואים": ["sector", "בדואי"], "דרוזים": ["sector", "דרוזי"] }).map(([k, v]) => [norm(k), v]));
 
 const at = (x, year) => (x.old && x.old[year]) || [x.city, x.owner];
 const place = (x) => `${x.name}, ${x.city || "ללא רשות"}${x.owner && !/^(עירית|מ\.)/.test(x.owner) ? " (" + x.owner.replace(/"/g, "") + ")" : ""}`;
@@ -53,21 +55,40 @@ const inTopic = (id, t) => Object.values(D[t.set]).some((y) => y[id]);
 
 // Who is the question about: the whole country, a city, a network, a network in a city, a group, or one school.
 export function resolve(who, t) {
-  const q = norm(who).replace(/^(?:בתי ה?ספר|בתי הספר|תיכוני|התיכונימ|תיכונימ)(?: של| ב| במגזר)? /, "").trim();
+  const q = norm(who).replace(/^(?:כל )?(?:בתי ה?ספר|בתי הספר|תיכוני|התיכונימ|תיכונימ)(?: של)? /, "").replace(/^(?:ב|ל|מ)?ה?(?:עיר|עירית|ישוב|מועצה|מועצה מקומית|מועצה אזורית) (?=.)/, "").trim();
   if (NATION.has(q)) return { type: "all", label: "כל הארץ", test: () => true };
   if (/^\d{5,6}$/.test(q)) return BY.has(q) ? { type: "school", x: BY.get(q) } : { type: "none" };
-  const g = GROUPS.get(q.replace(/^ה?(?:מגזר|חינוכ|זרמ|פיקוח) /, "").replace(/^ה/, "")) || GROUPS.get(q);
+  const g = GROUPS.get(q.replace(/^ב?ה?(?:מגזר|חינוכ|זרמ|פיקוח) /, "").replace(/^ה/, "")) || GROUPS.get(q);
   if (g) return { type: "group", label: `${g[0] === "sup" ? "פיקוח" : "מגזר"} ${g[1]}`, test: (a) => a[g[0]] === g[1] };
-  if (CITIES.has(q)) { const c = CITIES.get(q); return { type: "city", label: c, test: (a) => a.city === c }; }
+  const asCity = (c) => ({ type: "city", label: c, test: (a) => a.city === c });
+  if (CITIES.has(q)) return asCity(CITIES.get(q));
+  const bare = /^[בלמ]./.test(q) ? q.slice(1) : "";  // "בירושלים", "מאשקלון": the city, never a school that has the word in its name
+  if (CITIES.has(bare)) return asCity(CITIES.get(bare));
   const n = q.replace(/^רשת /, "").replace(/^ה?רשת /, "");
   const asNet = (o) => ({ type: "network", label: netLabel(o), test: (a) => a.owner === o });
   if (NETS.has(n)) return asNet(NETS.get(n));
+  const net2 = n.replace(/^[בלמ](?:רשת )?/, ""); if (net2 !== n && NETS.has(net2)) return asNet(NETS.get(net2));
   const pool = S.filter((x) => inTopic(x.id, t)), pick = (list) => {
     if (list.length === 1) return { type: "school", x: list[0] };
     return { type: "many", list };
   };
   const exact = pool.filter((x) => x.names.includes(q));
   if (exact.length) return pick(exact);
+  // "הדר בחיפה", "תיכון הדר חיפה": a school's full name and its city
+  const ws = q.split(" ");
+  let said = "";
+  for (let i = 1; i < ws.length; i++) {
+    const tail = ws.slice(i).join(" "), k = CITIES.has(tail) ? tail : tail[0] === "ב" && CITIES.has(tail.slice(1)) ? tail.slice(1) : "";
+    if (!k) continue;
+    const c = CITIES.get(k), head = ws.slice(0, i).join(" "), short = head.replace(/^(?:ה?תיכונ|בית ה?ספר) /, "");
+    said = said || `${head} ${norm(c)}`;
+    for (const h of new Set([head, short])) { const l = pool.filter((x) => x.city === c && x.names.includes(h)); if (l.length) return pick(l); }
+  }
+  // a city heard or spelled with one letter off ("יוקנעם", "זיכרון יעקב"): only when it can be one city, and the answer says which
+  for (const c of [q, bare]) if (c.length >= 5) {
+    const l = new Set([...CITIES].filter(([k]) => k.length >= 5 && near(c, k)).map(([, v]) => v));
+    if (l.size === 1) return asCity([...l][0]);
+  }
   const own = OWNERS.get(q) || OWNERS.get(norm("רשת " + n));  // a smaller body, only when no school carries that name
   if (own) return asNet(own);
   // "אמית שדרות": a network inside a city
@@ -79,10 +100,11 @@ export function resolve(who, t) {
       if (list.length) return { type: "both", label: `${netLabel(o)} ב${c}`, test: (y) => y.owner === o && y.city === c };
     }
   }
+  const n2 = said.replace(/^ה?רשת /, "");
   const find = (from, s) => { const w = s.split(" ").filter(Boolean); return w.length ? from.filter((x) => w.every((z) => x.key.includes(" " + z + " ") || x.key.includes(" ה" + z + " ") || (z[0] === "ה" && z.length > 3 && x.key.includes(" " + z.slice(1) + " ")))) : []; };
-  const loose = n.replace(/(^| )(?:בית ספר|בית הספר|התיכונ|תיכונ|מקיפ|ישיבת|אולפנת|אולפנה|ישיבה)(?= |$)/g, " ").replace(/\s+/g, " ").trim();
-  for (const s of [q, n, loose]) { const l = find(pool, s); if (l.length) return pick(l); }
-  for (const s of [q, n, loose]) { const l = find(S, s); if (l.length) return { type: "nodata", list: l }; }
+  const loose = (n2 || n).replace(/(^| )(?:בית ספר|בית הספר|התיכונ|תיכונ|מקיפ|ישיבת|אולפנת|אולפנה|ישיבה)(?= |$)/g, " ").replace(/\s+/g, " ").trim();
+  for (const s of [q, n, said, loose]) { const l = find(pool, s); if (l.length) return pick(l); }
+  for (const s of [q, n, said, loose]) { const l = find(S, s); if (l.length) return { type: "nodata", list: l }; }
   // misheard or spelled differently: one letter off in a word. Never answered directly, only offered as a question.
   const w = loose.split(" ").filter((z) => z.length > 2);
   const l = w.length ? pool.filter((x) => { const k = x.key.trim().split(" "); return w.every((z) => k.some((y) => near(z, y) || near("ה" + z, y))); }) : [];
@@ -100,8 +122,8 @@ const netLabel = (o) => (o === 'נשי "אמית"' ? "רשת אמית" : o);
 const YEARS = (t) => Object.keys(D[t.set]).map(Number).sort();
 function rowsOf(t, year, sc) {
   const out = [];
+  if (sc.type === "school") { const v = D[t.set][year]?.[sc.x.id]; return v ? [[sc.x, v]] : out; }
   for (const [id, v] of Object.entries(D[t.set][year] || {})) {
-    if (sc.type === "school") { if (id === sc.x.id) out.push([sc.x, v]); continue; }
     if (id.startsWith("g|")) { const p = id.split("|"); if (sc.test({ city: p[1], owner: p[2], sup: p[3], sector: p[4] })) out.push([null, v]); continue; }
     const x = BY.get(id); if (!x) continue;
     const [city, owner] = at(x, year);
@@ -110,7 +132,14 @@ function rowsOf(t, year, sc) {
   return out;
 }
 const r1 = (v) => Math.round(v * 1000 + 1e-7) / 10;
+const nation = new Map();  // the country's numbers never change while the server is up
 export function measure(t, year, sc) {
+  if (sc.type !== "all") return calc(t, year, sc);
+  const k = `${t.label}|${year}`;
+  if (!nation.has(k)) nation.set(k, calc(t, year, sc));
+  return nation.get(k);
+}
+function calc(t, year, sc) {
   const rows = rowsOf(t, year, sc);
   if (!rows.length) return null;
   if (t.kind === "rate") {
@@ -167,8 +196,10 @@ const NATIONAL = { type: "all", label: "כל הארץ", test: () => true };
 const p1 = (v) => Math.round(v * 10) / 10;
 const points = (d) => `${Math.abs(p1(d))} נקודות אחוז`;
 function outOfTen(v) {  // a number a student can picture
-  const n = Math.round(v / 10); if (n < 1 || n > 9) return "";
-  const d = v - n * 10; return `${Math.abs(d) <= 0.5 ? "בערך" : d < 0 ? "כמעט" : "קצת יותר מ-"}${Math.abs(d) <= 0.5 || d < 0 ? " " : ""}${n} מכל 10`;
+  const n = Math.round(v / 10), d = v - n * 10, low = Math.floor(v / 10);
+  if (Math.abs(d) > 2.5) return low < 1 || low > 8 ? "" : `בין ${low} ל-${low + 1} מכל 10`;
+  if (n < 1 || n > 9) return "";
+  return Math.abs(d) <= 0.5 ? `בערך ${n} מכל 10` : d < 0 ? `כמעט ${n} מכל 10` : `קצת יותר מ-${n} מכל 10`;
 }
 // Facts worth telling, all calculated here. They say what changed or differs, never why.
 function highlights(t, d, y) {
@@ -213,13 +244,13 @@ export function answer({ topic, who, year, vs, list }) {
     if (sc.type === "maybe") return optionsOf(sc.list, w);
     if (sc.type === "nodata") return { found: false, text: `${sc.list.length === 1 ? place(sc.list[0]) + " קיים ברשימה" : "יש בתי ספר בשם הזה"}, אבל אין עליו נתוני ${t.label}. אמור שאין נתון, בלי לנחש.` };
     if (sc.type === "none") return { found: false, text: `לא נמצא "${w}" בנתונים. בקש לחזור על השם או לומר באיזו עיר. אל תנחש מספר.` };
-    if (sc.type !== "school" && (t.kind === "school" || t.kind === "draft")) return { found: false, text: `${t.label} קיים בנתונים רק לכל בית ספר בנפרד. אי אפשר לחשב ממוצע נכון ל${sc.label}, כי אין בנתונים מספר תלמידים מתאים למדד הזה. אמור זאת והצע לבחור בית ספר מסוים.` };
+    if (sc.type !== "school" && (t.kind === "draft" || (t.kind === "school" && !(list && !vs)))) return { found: false, text: `הנתון "${t.label}" קיים רק לכל בית ספר בנפרד. אי אפשר לחשב ממוצע נכון ל${sc.label}, כי אין בנתונים מספר תלמידים מתאים למדד הזה. אמור זאת והצע לבחור בית ספר מסוים${t.kind === "school" ? `, או לראות את בתי הספר לפי הסדר (פנייה חוזרת לכלי עם ranking)` : ""}.` };
     scopes.push(sc);
   }
   const name = (sc) => (sc.type === "school" ? place(sc.x) + (sc.x.also[0] ? `, מופיע גם בשם ${sc.x.also[0]}` : "") : sc.label);
   const src = `מקור: ${SOURCE}`;
   if (list && scopes.length === 1 && scopes[0].type !== "school") {
-    const yy = y || last, sc = scopes[0], min = t.kind === "sum" ? 0 : 20;
+    const yy = y || last, sc = scopes[0], min = t.kind === "sum" || t.kind === "school" ? 0 : 20;
     let l = rowsOf(t, yy, sc).filter(([x]) => x).map(([x]) => ({ x, m: measure(t, yy, { type: "school", x }) })).filter((z) => z.m);
     const all = l.length; l = l.filter((z) => !min || z.m.of >= min);
     l.sort((a, b) => (list === "low" ? a.m.value - b.m.value : b.m.value - a.m.value) || (b.m.of || 0) - (a.m.of || 0));
@@ -228,9 +259,9 @@ export function answer({ topic, who, year, vs, list }) {
     const full = tied > top.length ? listBoard(l.slice(0, tied), sc, `לכולם ${unit(t, top[0].m.value)}. `, src) : listBoard(l, sc, "", src);   // what the board shows
     return { found: true, year: yy, items: top.map((z) => ({ id: z.x.id, name: z.x.name, city: z.x.city, value: z.m.value })),
       text: `${head}\n${sc.label}, ${yy} (${YL(yy)}), ${list === "low" ? "מהנמוך לגבוה" : "מהגבוה לנמוך"}, ${top.length} מתוך ${l.length}:\n` + top.map((z, i) => `${i + 1}. ${place(z.x)}: ${unit(t, z.m.value)}`).join("\n") +
-        (tied > top.length ? `\nשים לב: ל-${tied} בתי ספר יש אותו ערך בדיוק (${unit(t, top[0].m.value)}). אמור זאת, ואל תציג את ${top.length} השמות שכאן כמובילים היחידים.` : "") +
+        (tied > top.length ? `\nשים לב: ל-${tied} בתי ספר יש אותו ערך בדיוק (${unit(t, top[0].m.value)}). אמור זאת, ואל תציג את ${top.length} השמות שכאן כאילו הם היחידים.` : "") +
         (full.items.length > top.length ? `\nעל הלוח מוצגים ${full.items.length} בתי ספר, ואפשר לגלול בו. ${top.length} השמות שכאן הם רק תחילת הרשימה, בשבילך: אל תגיד שמוצגים ${top.length}.` : "") +
-        (all > l.length ? `\nלא נכללו בתי ספר עם פחות מ-${min} ${t.pop} (${all - l.length}), כי במספר קטן כל תלמיד משנה את האחוז.` : "") + `\n${src}, ${yy}.`,
+        (all > l.length ? `\nלא נכללו בתי ספר עם פחות מ-${min} ${t.pop} (${all - l.length}), כי במספר קטן כל תלמיד משנה את האחוז.` : "") + (t.lowIsGood ? "\nבנשירה, מספר נמוך יותר הוא טוב יותר." : "") + `\n${src}, ${yy}.`,
       board: { type: "hbar", unit: t.unit ? "" : "%", title: `${t.label}, ${sc.label}, ${yy}`, ...full } };
   }
   const use = y ? [y] : ys;
@@ -258,8 +289,9 @@ export function answer({ topic, who, year, vs, list }) {
   const rated = t.kind === "rate" || t.kind === "ratio", one = data.length === 1;
   let board = null;
   if (t.kind === "draft") {
-    const [yy, m] = [...data[0].years].reverse().find(([, q]) => q) || [];
-    if (m) board = { type: "hbar", unit: "%", title: `גיוס והתנדבות: ${short(data[0])}, ${yy}`, items: Object.entries(m.parts).flatMap(([k, q]) => [{ name: k, value: q.value, main: true }, ...(q.similar !== undefined ? [{ name: "בתי ספר דומים", value: q.similar }] : [])]), note };
+    const [yy, m] = [...data[0].years].reverse().find(([, q]) => q) || [], m2 = !one && data[1].years.find(([q]) => q === yy)?.[1];
+    if (m && m2) board = { type: "hbar", unit: "%", title: `גיוס והתנדבות, ${yy}`, items: Object.entries(m.parts).flatMap(([k, q]) => [{ name: `${k}: ${short(data[0])}`, value: q.value, main: true }, ...(m2.parts[k] ? [{ name: `${k}: ${short(data[1])}`, value: m2.parts[k].value }] : [])]), note };
+    else if (m) board = { type: "hbar", unit: "%", title: `גיוס והתנדבות: ${short(data[0])}, ${yy}`, items: Object.entries(m.parts).flatMap(([k, q]) => [{ name: k, value: q.value, main: true }, ...(q.similar !== undefined ? [{ name: "בתי ספר דומים", value: q.similar }] : [])]), note };
   } else if (use.length > 1) {
     const series = data.map((d) => ({ name: short(d), values: d.years.map(([, m]) => m?.value ?? null) }));
     if (one && data[0].years.some(([, m]) => m?.similar !== undefined)) series.push({ name: "בתי ספר דומים", values: data[0].years.map(([, m]) => m?.similar ?? null) });
