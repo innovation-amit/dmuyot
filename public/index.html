@@ -240,6 +240,8 @@ async function toFace(rate){
   mode='face'; moving=false;
 }
 let lastHeard=0;
+// a conversation nobody talks in closes by itself after a minute, so a forgotten tab doesn't keep a live face running
+const QUIET_MS=60000;let lastAct=0,quietT=null;
 function armIdle(){ clearTimeout(idleTimer); if(!SCENE||!loopOn) return; idleTimer=setTimeout(()=>{
   // only after real quiet: no character speech and no student speech for IDLE_MS
   if(lastState==='listening'&&!talking&&Date.now()-lastHeard>=IDLE_MS-500) toBody(); else armIdle(); },IDLE_MS); }
@@ -452,7 +454,7 @@ async function start(){
     room.on(LK.RoomEvent.DataReceived,(payload,p,kind,topic)=>{ if(topic!=='board')return; try{ showBoard(JSON.parse(new TextDecoder().decode(payload))); }catch(e){ console.error('board',e); } });
     room.on(LK.RoomEvent.Disconnected,(why)=>{ reset(); st.textContent='השיחה הסתיימה.'+(why!==undefined&&why!==1?' (קוד '+why+')':''); });
     room.on(LK.RoomEvent.AudioPlaybackStatusChanged,()=>{ $('unmute').hidden=room?room.canPlaybackAudio:true; });
-    room.on(LK.RoomEvent.ParticipantAttributesChanged,(ch,p)=>{ if(p&&ch&&ch['lk.agent.state']){ setState(ch['lk.agent.state']); sceneState(ch['lk.agent.state']); capFollow(ch['lk.agent.state']); } });
+    room.on(LK.RoomEvent.ParticipantAttributesChanged,(ch,p)=>{ if(p&&ch&&ch['lk.agent.state']){ if(ch['lk.agent.state']!=='listening') lastAct=Date.now(); setState(ch['lk.agent.state']); sceneState(ch['lk.agent.state']); capFollow(ch['lk.agent.state']); } });
     room.registerTextStreamHandler('lk.transcription',async(reader,info)=>{
       if(info.identity===room.localParticipant.identity){
         // what the character heard from the student, so you can tell if it understood
@@ -463,7 +465,7 @@ async function start(){
       }
       let txt='';
       toFace();
-      for await(const chunk of reader){ if(chunk){ txt+=chunk; showCaption(txt); } }
+      for await(const chunk of reader){ if(chunk){ txt+=chunk; lastAct=Date.now(); showCaption(txt); } }
     });
     await room.connect(d.server_url,d.participant_token);
     try{ await room.startAudio(); }catch(e){}
@@ -473,6 +475,9 @@ async function start(){
     st.textContent='ממתין ל'+current.name+'...';
     $('mic').hidden=false;$('end').hidden=false;$('ptt').hidden=true;watchPtt();
     renderSugg();$('sugg').hidden=false;watchAgent();
+    lastAct=Date.now();clearInterval(quietT);
+    quietT=setInterval(()=>{ if(!room||room!==r0){clearInterval(quietT);return;} if(talking) lastAct=Date.now();
+      if(Date.now()-Math.max(lastAct,lastHeard)>QUIET_MS){ clearInterval(quietT); r0.disconnect(); setTimeout(()=>{ st.textContent='השיחה נסגרה כי אף אחד לא דיבר דקה. לוחצים על "התחלת שיחה" כדי לדבר שוב.'; },100); } },5000);
   }catch(e){
     console.error(e);
     // never leave a half-open conversation behind: close it before trying again
@@ -483,7 +488,7 @@ async function start(){
 }
 
 function reset(){
-  clearTimeout(faceTimer);stopLoop();closeBoard();
+  clearInterval(quietT);clearTimeout(faceTimer);stopLoop();closeBoard();
   introPlaying=false;liveReady=true;intro.style.display='none';intro.removeAttribute('src');
   vid.style.display='none';$('voice').style.display='none';$('idle').style.display='';$('start').disabled=false;
   $('mic').hidden=true;$('end').hidden=true;$('unmute').hidden=true;$('ptt').hidden=true;$('sugg').hidden=true;$('state').textContent='';talking=false;$('ptt').classList.remove('on');cap.style.visibility='hidden';$('heard').hidden=true;$('audio').innerHTML='';
