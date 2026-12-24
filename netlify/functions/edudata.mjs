@@ -190,6 +190,16 @@ function highlights(t, d, y) {
   return out;
 }
 
+// The whole list goes to the board, which scrolls. One message to the page may hold about 15 KB, so a very long list is cut and says so.
+function listBoard(l, sc, lead, src) {
+  const items = []; let size = 0;
+  for (const z of l) {
+    const it = { name: sc.type === "city" || sc.type === "both" ? z.x.name : `${z.x.name}, ${z.x.city || ""}`, value: z.m.value, main: true };
+    size += Buffer.byteLength(JSON.stringify(it)) + 4; if (size > 12000 || items.length >= 120) break; items.push(it);
+  }
+  return { items, note: `${lead}${items.length < l.length ? `מוצגים ${items.length} מתוך ${l.length} בתי ספר. ` : `${l.length} בתי ספר. `}${src}.` };
+}
+
 export function answer({ topic, who, year, vs, list }) {
   const t = TOPICS[topic];
   if (!t) return { found: false, text: "נושא לא מוכר. הנושאים: " + Object.entries(TOPICS).map(([k, v]) => `${k} (${v.label})`).join(", ") };
@@ -217,9 +227,9 @@ export function answer({ topic, who, year, vs, list }) {
     if (!top.length) return { found: false, text: `אין נתוני ${t.label} לבתי ספר ב${sc.label} בשנת ${yy}.` };
     return { found: true, year: yy, items: top.map((z) => ({ id: z.x.id, name: z.x.name, city: z.x.city, value: z.m.value })),
       text: `${head}\n${sc.label}, ${yy} (${YL(yy)}), ${list === "low" ? "מהנמוך לגבוה" : "מהגבוה לנמוך"}, ${top.length} מתוך ${l.length}:\n` + top.map((z, i) => `${i + 1}. ${place(z.x)}: ${unit(t, z.m.value)}`).join("\n") +
-        (tied > top.length ? `\nשים לב: ל-${tied} בתי ספר יש אותו ערך בדיוק (${unit(t, top[0].m.value)}), ואלה רק ${top.length} מהם. אמור זאת, ואל תציג אותם כמובילים היחידים.` : "") +
+        (tied > top.length ? `\nשים לב: ל-${tied} בתי ספר יש אותו ערך בדיוק (${unit(t, top[0].m.value)}), ואלה רק ${top.length} מהם. אמור זאת, ואל תציג אותם כמובילים היחידים. הרשימה המלאה על הלוח, ואפשר לגלול בה.` : "") +
         (all > l.length ? `\nלא נכללו בתי ספר עם פחות מ-${min} ${t.pop} (${all - l.length}), כי במספר קטן כל תלמיד משנה את האחוז.` : "") + `\n${src}, ${yy}.`,
-      board: { type: "hbar", unit: t.unit ? "" : "%", title: `${t.label}, ${sc.label}, ${yy}`, items: top.map((z) => ({ name: sc.type === "city" || sc.type === "both" ? z.x.name : `${z.x.name}, ${z.x.city || ""}`, value: z.m.value, main: true })), note: `${tied > top.length ? `${tied} בתי ספר עם ${unit(t, top[0].m.value)}, מוצגים ${top.length} מהם. ` : ""}${src}.` } };
+      board: { type: "hbar", unit: t.unit ? "" : "%", title: `${t.label}, ${sc.label}, ${yy}`, ...(tied > top.length ? listBoard(l.slice(0, tied), sc, `לכולם ${unit(t, top[0].m.value)}. `, src) : listBoard(l, sc, "", src)) } };
   }
   const use = y ? [y] : ys;
   const data = scopes.map((sc) => ({ name: name(sc), sc, years: use.map((yy) => [yy, measure(t, yy, sc)]) }));
