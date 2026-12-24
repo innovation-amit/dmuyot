@@ -134,7 +134,7 @@ const LK=window.LivekitClient;
 const MIC={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1};
 const B_ID='lemonslice-avatar-b';
 // a team member who is signed in to the admin can also try draft characters
-const PW=sessionStorage.getItem('dmuyot-pw')||'';
+let PW='';try{PW=localStorage.getItem('dmuyot-pw')||sessionStorage.getItem('dmuyot-pw')||''}catch(e){}
 let CH=[],picked=[],room=null,micOn=true,capT=null,heardT=null,ids={a:null,b:null};
 
 async function load(){

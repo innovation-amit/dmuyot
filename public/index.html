@@ -177,7 +177,7 @@ async function ask(text){
 let heardT,room=null,micOn=true,capTimer,faceTimer,current=null,talking=false;
 const QS=new URLSearchParams(location.search);
 const TEST=QS.get('test');                       // admin test of a draft: /?test=<id>
-let PW='';try{PW=sessionStorage.getItem('dmuyot-pw')||''}catch(e){}
+let PW='';try{PW=localStorage.getItem('dmuyot-pw')||sessionStorage.getItem('dmuyot-pw')||''}catch(e){}
 let TALK=QS.get('ptt')==='1'?'ptt':'free';        // free = talk like on the phone
 const MIC={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1};
 const READY_TXT=()=>TALK==='ptt'?'מחובר. החזיקו את הכפתור או את מקש הרווח כדי לדבר.':'מחובר. פשוט מדברים, כמו בטלפון.';

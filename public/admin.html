@@ -335,7 +335,7 @@ h2.step span{width:30px;height:30px;border-radius:50%;background:var(--navy);col
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let pw='',all=[],voices=[],sel=null,sources=[],photoState={ok:true,file:false};
-try{pw=sessionStorage.getItem('dmuyot-pw')||''}catch(e){}
+try{pw=localStorage.getItem('dmuyot-pw')||sessionStorage.getItem('dmuyot-pw')||''}catch(e){}
 
 async function api(action,opts={}){
   const r=await fetch('/api/admin?action='+action,{...opts,headers:{...(opts.headers||{}),'x-admin-password':pw}});
@@ -356,10 +356,10 @@ async function enter(){
   pw=$('pw').value||pw;
   try{
     all=await api('list');
-    try{sessionStorage.setItem('dmuyot-pw',pw)}catch(e){}
+    try{localStorage.setItem('dmuyot-pw',pw);sessionStorage.setItem('dmuyot-pw',pw)}catch(e){}
     $('login').hidden=true;$('app').hidden=false;$('globalWrap').hidden=false;
     renderList();blank();loadVoices();loadCredits();
-  }catch(e){$('loginMsg').textContent=e.message==='wrong password'?'סיסמה שגויה':e.message;}
+  }catch(e){if(e.message==='wrong password'){try{localStorage.removeItem('dmuyot-pw');sessionStorage.removeItem('dmuyot-pw')}catch(_){}}$('loginMsg').textContent=e.message==='wrong password'?'סיסמה שגויה':e.message;}
 }
 
 // ---- credits and monthly cost ----
