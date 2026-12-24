@@ -52,7 +52,7 @@ input[type=text],select{width:100%;background:#fff;font:inherit;padding:10px 12p
 @media (max-width:560px){.stages{gap:8px;max-width:100%}.cap{font-size:18px}}
 .board{width:100%;max-width:900px;margin:0 auto;max-height:0;opacity:0;overflow:hidden;border:2px solid transparent;border-radius:8px;background:#fff;padding:0;align-self:center;display:flex;flex-direction:column;gap:10px;
   transform:translateY(14px) scale(.98);transition:margin 1.1s cubic-bezier(.22,.7,.2,1),flex-basis 1.1s cubic-bezier(.22,.7,.2,1),max-width 1.1s cubic-bezier(.22,.7,.2,1),max-height 1.1s cubic-bezier(.22,.7,.2,1),padding 1.1s cubic-bezier(.22,.7,.2,1),border-color .8s ease,opacity .7s ease .35s,transform 1s cubic-bezier(.22,.7,.2,1) .25s}
-.board.on{margin-top:16px;max-height:1400px;opacity:1;border-color:var(--navy);padding:14px 16px 16px;transform:none}
+.board.on{margin-top:16px;max-height:62vh;opacity:1;border-color:var(--navy);padding:14px 16px 16px;transform:none}
 .board.on.closing{opacity:0;transform:translateY(10px) scale(.98);transition:opacity .45s ease,transform .5s ease}
 #bBody{transition:opacity .35s ease,transform .35s ease}
 #bBody.swap{opacity:0;transform:translateY(6px)}
@@ -84,6 +84,15 @@ input[type=text],select{width:100%;background:#fff;font:inherit;padding:10px 12p
 .board .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mute)}
 .board .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px}
 .board .note2{font-size:14px;color:var(--mute);margin:0}
+/* a long list scrolls inside the board; the title and the source stay in place */
+.board>header{flex:none}
+.board #bBody{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
+.board #bBody>*{flex:none}
+.board #bBody>.hb.long{flex:0 1 auto;min-height:120px;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:10px;scrollbar-width:thin;scrollbar-color:#9aabc2 transparent}
+.board .hb.long.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 44px),transparent);mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
+.board .hb.long:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+.board .hint2{font-size:14px;font-weight:700;color:var(--navy);text-align:center;margin:0;transition:opacity .3s}
+.board .hint2.off{opacity:0}
 .board .hb{display:grid;gap:9px}
 .board .hbr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center;color:var(--mute);font-size:16px}
 .board .hbr.m{color:var(--navy);font-weight:700}
@@ -202,8 +211,13 @@ function hbarHtml(d){
   if(typeof d.people==='number'){ h+='<div class="ppl"><svg viewBox="0 0 260 46" role="img" aria-label="'+esc(d.people)+' אחוזים, מתוך עשר דמויות">';
     for(let k=0;k<10;k++){ const f=Math.max(0,Math.min(1,d.people/10-k)), x=260-23-k*26; h+=`<g transform="translate(${x} 2)"><path d="${PERSON}" fill="#d5dde8"/><clipPath id="pp${k}"><rect x="${20-20*f}" y="0" width="${20*f}" height="42"/></clipPath><path class="man" style="animation-delay:${(0.3+k*0.13).toFixed(2)}s" d="${PERSON}" fill="#14365e" clip-path="url(#pp${k})"/></g>`; }
     h+=`</svg><b>${esc(d.people)}%</b></div>`; }
-  return h+'<div class="hb">'+it.map((x,k)=>`<div class="hbr${x.main?' m':''}"><span class="hn">${esc(x.name)}</span><span class="ht"><i style="width:${Math.max(1,x.value/max*100).toFixed(1)}%;animation-delay:${(0.35+k*0.14).toFixed(2)}s"></i></span><b>${x.value.toLocaleString('en-US')}${u}</b></div>`).join('')+'</div>';
+  const long=it.length>5;
+  return h+`<div class="hb${long?' long" tabindex="0" onscroll="listMore(this)':''}">`+it.map((x,k)=>`<div class="hbr${x.main?' m':''}"><span class="hn">${esc(x.name)}</span><span class="ht"><i style="width:${Math.max(1,x.value/max*100).toFixed(1)}%;animation-delay:${(0.35+Math.min(k,9)*0.14).toFixed(2)}s"></i></span><b>${x.value.toLocaleString('en-US')}${u}</b></div>`).join('')+'</div>'+(long?'<p class="hint2 off">גוללים למטה לרשימה המלאה ↓</p>':'');
 }
+function listMore(l){   // is there more of the list below? fade its edge and say so
+  const e=l.scrollTop+l.clientHeight>l.scrollHeight-8; l.classList.toggle('more',!e); l.nextElementSibling.classList.toggle('off',e);
+}
+window.listMore=listMore;
 function chartSvg(d){
   if(d.type==='hbar') return hbarHtml(d);
   const W=520,H=300,L=(d.series||[]).some(q=>(q?.values||[]).some(v=>v>=10000))?80:56,R=14,T=14,B=46,labels=d.labels||[],series=(d.series||[]).filter(x=>x&&Array.isArray(x.values));
@@ -246,7 +260,7 @@ function closeBoard(){
 function showBoard(d){
   if(!d||d.kind==='clear'){ closeBoard(); return; }
   const h=boardHtml(d); if(!h) return;
-  const b=$('board'), body=$('bBody'), fill=()=>{ $('bTitle').textContent=d.title||''; body.innerHTML=h; body.classList.remove('swap'); };
+  const b=$('board'), body=$('bBody'), fill=()=>{ $('bTitle').textContent=d.title||''; body.innerHTML=h; body.scrollTop=0; body.classList.remove('swap'); setTimeout(()=>{ const l=body.querySelector('.hb.long'); if(l) listMore(l); },1250); };
   clearTimeout(boardT); b.classList.remove('closing');
   if(b.classList.contains('on')){ body.classList.add('swap'); boardT=setTimeout(fill,360); }   // already open: soft crossfade
   else { fill(); b.setAttribute('aria-hidden','false'); requestAnimationFrame(()=>requestAnimationFrame(()=>b.classList.add('on'))); }
