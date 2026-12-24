@@ -163,6 +163,33 @@ function line(t, y, m) {
 const optionsOf = (list, heard) => ({ found: false, ask: true, options: list.slice(0, 6).map((x) => `${place(x)}, סמל ${x.id}`), total: list.length,
   text: `${heard ? `לא נמצא בדיוק "${heard}", אבל יש שמות דומים.` : `נמצאו ${list.length} בתי ספר מתאימים.`} אל תבחר בעצמך: שאל לאיזה מהם הכוונה והצע עד 3 מהרשימה: ` + list.slice(0, 6).map((x) => `${place(x)} [סמל ${x.id}]`).join("; ") + ". אחרי התשובה פונים שוב לכלי עם הסמל." });
 
+const NATIONAL = { type: "all", label: "כל הארץ", test: () => true };
+const p1 = (v) => Math.round(v * 10) / 10;
+const points = (d) => `${Math.abs(p1(d))} נקודות אחוז`;
+function outOfTen(v) {  // a number a student can picture
+  const n = Math.round(v / 10); if (n < 1 || n > 9) return "";
+  const d = v - n * 10; return `${Math.abs(d) <= 0.5 ? "בערך" : d < 0 ? "כמעט" : "קצת יותר מ-"}${Math.abs(d) <= 0.5 || d < 0 ? " " : ""}${n} מכל 10`;
+}
+// Facts worth telling, all calculated here. They say what changed or differs, never why.
+function highlights(t, d, y) {
+  const have = d.years.filter(([, m]) => m && typeof m.value === "number"); if (!have.length || t.kind === "draft") return [];
+  const [ly, lm] = have[have.length - 1], out = [], pct = !t.unit;
+  if (pct && !t.lowIsGood) { const o = outOfTen(lm.value); if (o) out.push(`במילים פשוטות: ${o} (${lm.value}%, ${ly}).`); }
+  if (have.length > 2) {
+    const [fy, fm] = have[0], diff = lm.value - fm.value;
+    if (pct) out.push(Math.abs(diff) < 1 ? `כמעט בלי שינוי מאז ${fy}.` : `${diff > 0 ? "עלייה" : "ירידה"} של ${points(diff)} מ-${fy} עד ${ly}.`);
+    else if (t.kind === "sum" && fm.value) out.push(`${diff >= 0 ? "גידול" : "ירידה"} של ${fmt(Math.abs(diff))} ${t.unit} מ-${fy} עד ${ly}.`);
+    const jump = have.slice(1).map(([a, m], i) => [have[i][0], a, m.value - have[i][1].value]).sort((a, b) => Math.abs(b[2]) - Math.abs(a[2]))[0];
+    if (pct && jump && Math.abs(jump[2]) >= 3) out.push(`השינוי החד ביותר: ${jump[2] > 0 ? "עלייה" : "ירידה"} של ${points(jump[2])} בין ${jump[0]} ל-${jump[1]}.`);
+    const hi = Math.max(...have.map(([, m]) => m.value)); if (lm.value === hi && diff > 0 && !t.lowIsGood) out.push(`${ly} היא השנה הגבוהה ביותר בנתונים.`);
+  }
+  if (lm.similar !== undefined) { const g = lm.value - lm.similar; out.push(Math.abs(g) < 1 ? `כמעט זהה לבתי ספר דומים (${ly}).` : `${points(g)} ${g > 0 ? "מעל" : "מתחת ל"}${g > 0 ? " " : ""}בתי ספר דומים (${ly}).`); }
+  if ((t.kind === "rate" || t.kind === "ratio") && d.sc.type !== "all") {
+    const n = measure(t, ly, NATIONAL); if (n) { const g = lm.value - n.value; out.push(Math.abs(g) < 1 ? `כמעט זהה לממוצע הארצי, ${n.value}% (${ly}).` : `${points(g)} ${g > 0 ? "מעל הממוצע הארצי" : "מתחת לממוצע הארצי"}, שהוא ${n.value}% (${ly}).`); }
+  }
+  return out;
+}
+
 export function answer({ topic, who, year, vs, list }) {
   const t = TOPICS[topic];
   if (!t) return { found: false, text: "נושא לא מוכר. הנושאים: " + Object.entries(TOPICS).map(([k, v]) => `${k} (${v.label})`).join(", ") };
@@ -191,7 +218,7 @@ export function answer({ topic, who, year, vs, list }) {
     return { found: true, year: yy, items: top.map((z) => ({ id: z.x.id, name: z.x.name, city: z.x.city, value: z.m.value })),
       text: `${head}\n${sc.label}, ${yy} (${YL(yy)}), ${list === "low" ? "מהנמוך לגבוה" : "מהגבוה לנמוך"}, ${top.length} מתוך ${l.length}:\n` + top.map((z, i) => `${i + 1}. ${place(z.x)}: ${unit(t, z.m.value)}`).join("\n") +
         (all > l.length ? `\nלא נכללו בתי ספר עם פחות מ-${min} ${t.pop} (${all - l.length}), כי במספר קטן כל תלמיד משנה את האחוז.` : "") + `\n${src}, ${yy}.`,
-      board: { type: "bar", title: `${t.label}, ${sc.label}, ${yy}`, labels: top.map((z) => z.x.name.slice(0, 24)), series: [{ name: "", values: top.map((z) => z.m.value) }], note: `${src}. ${t.unit || "באחוזים"}.` } };
+      board: { type: "hbar", unit: t.unit ? "" : "%", title: `${t.label}, ${sc.label}, ${yy}`, items: top.map((z) => ({ name: sc.type === "city" || sc.type === "both" ? z.x.name : `${z.x.name}, ${z.x.city || ""}`, value: z.m.value, main: true })), note: `${src}.` } };
   }
   const use = y ? [y] : ys;
   const data = scopes.map((sc) => ({ name: name(sc), sc, years: use.map((yy) => [yy, measure(t, yy, sc)]) }));
@@ -207,13 +234,32 @@ export function answer({ topic, who, year, vs, list }) {
   }
   if (data.some((d) => d.sc.type !== "school") && t.kind === "rate") parts.push(`\nהממוצע משוקלל לפי מספר ${t.pop}, כך שבית ספר גדול משפיע יותר.`);
   if (t.lowIsGood) parts.push("בנשירה, מספר נמוך יותר הוא טוב יותר.");
+  const hl = data.map((d) => [d, highlights(t, d, y)]).filter(([, h]) => h.length);
+  if (hl.length) parts.push("\nמה מעניין כאן (כבר מחושב, בוחרים אחד או שניים):", ...hl.map(([d, h]) => (hl.length > 1 ? `${d.name.split(",")[0]}: ` : "") + h.join(" ")));
+  if (data.length === 2 && !t.unit && t.kind !== "draft") {
+    const yy = [...use].reverse().find((q) => data.every((d) => d.years.find(([a, m]) => a === q && m)));
+    if (yy) { const [a, b] = data.map((d) => d.years.find(([q]) => q === yy)[1].value), g = a - b, N = data.map((d) => d.name.split(",")[0]); parts.push(Math.abs(g) < 0.05 ? `ב-${yy} שניהם זהים.` : `ב-${yy} ${g > 0 ? N[0] : N[1]} גבוה ב-${points(g)}.`); }
+  }
   parts.push(`${src}. ${y ? `שנת ${y}` : `השנים ${ys[0]} עד ${last}`}.`);
-  const simple = t.kind !== "draft", one = data.length === 1, hasSim = one && data[0].years.some(([, m]) => m?.similar !== undefined);
-  const series = data.map((d) => ({ name: d.name.split(",")[0], values: d.years.map(([, m]) => m?.value ?? null) }));
-  if (hasSim) series.push({ name: "בתי ספר דומים", values: data[0].years.map(([, m]) => m?.similar ?? null) });
-  return { found: true, text: parts.join("\n"), data: data.map((d) => ({ name: d.name, id: d.sc.x?.id, years: Object.fromEntries(d.years) })),
-    board: simple ? (use.length > 1 ? { type: "line", title: `${t.label}: ${data.map((d) => d.name.split(",")[0]).join(" מול ")}`, labels: use.map(String), series, note: `${src}. ${t.unit || "באחוזים"}.` }
-      : { type: "bar", title: `${t.label}, ${y}`, labels: series.map((s) => s.name), series: [{ name: "", values: series.map((s) => s.values[0]) }], note: `${src}. ${t.unit || "באחוזים"}.` }) : null };
+  const short = (d) => d.name.split(",")[0].split(" (")[0], u = t.unit ? "" : "%", note = `${src}.`;
+  const rated = t.kind === "rate" || t.kind === "ratio", one = data.length === 1;
+  let board = null;
+  if (t.kind === "draft") {
+    const [yy, m] = [...data[0].years].reverse().find(([, q]) => q) || [];
+    if (m) board = { type: "hbar", unit: "%", title: `גיוס והתנדבות: ${short(data[0])}, ${yy}`, items: Object.entries(m.parts).flatMap(([k, q]) => [{ name: k, value: q.value, main: true }, ...(q.similar !== undefined ? [{ name: "בתי ספר דומים", value: q.similar }] : [])]), note };
+  } else if (use.length > 1) {
+    const series = data.map((d) => ({ name: short(d), values: d.years.map(([, m]) => m?.value ?? null) }));
+    if (one && data[0].years.some(([, m]) => m?.similar !== undefined)) series.push({ name: "בתי ספר דומים", values: data[0].years.map(([, m]) => m?.similar ?? null) });
+    else if (one && rated && data[0].sc.type !== "all") series.push({ name: "כל הארץ", values: use.map((q) => measure(t, q, NATIONAL)?.value ?? null) });
+    board = { type: "line", unit: u, title: `${t.label}: ${data.map(short).join(" מול ")}`, labels: use.map(String), series, note };
+  } else {
+    const items = data.filter((d) => d.years[0][1]).map((d) => ({ name: short(d), value: d.years[0][1].value, main: true }));
+    if (one && data[0].years[0][1]?.similar !== undefined) items.push({ name: "בתי ספר דומים", value: data[0].years[0][1].similar });
+    if (rated && !data.some((d) => d.sc.type === "all")) { const n = measure(t, y, NATIONAL); if (n) items.push({ name: "כל הארץ", value: n.value }); }
+    const pic = one && !t.unit && !t.lowIsGood && items[0].value >= 5;
+    board = { type: "hbar", unit: u, title: `${t.label}, ${y}`, items, note, ...(pic ? { people: items[0].value } : {}) };
+  }
+  return { found: true, text: parts.join("\n"), data: data.map((d) => ({ name: d.name, id: d.sc.x?.id, years: Object.fromEntries(d.years) })), board };
 }
 
 export default async (req) => {
