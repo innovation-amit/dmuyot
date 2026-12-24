@@ -101,6 +101,20 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 .board .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mute)}
 .board .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px}
 .board .note2{font-size:14px;color:var(--mute);margin:0}
+.board .hb{display:grid;gap:9px}
+.board .hbr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center;color:var(--mute);font-size:16px}
+.board .hbr.m{color:var(--navy);font-weight:700}
+.board .hbr .hn{grid-column:1/-1;line-height:1.25}
+.board .hbr .ht{height:16px;background:#eef2f7;border-radius:3px;overflow:hidden}
+.board .hbr .ht i{display:block;height:100%;background:#9aabc2;border-radius:3px;transform-origin:100% 50%;transform:scaleX(0);animation:growx .9s cubic-bezier(.22,.7,.2,1) forwards}
+.board .hbr.m .ht i{background:#14365e}
+.board .hbr b{min-width:3.4em;text-align:start;font-size:18px;direction:ltr}
+.board .ppl{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.board .ppl svg{flex:1;min-width:0}
+.board .ppl b{font-size:34px;line-height:1;color:var(--navy);direction:ltr}
+.board .ppl .man{opacity:0;animation:fadein .5s ease forwards}
+@keyframes growx{to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){.board .hbr .ht i{transform:none}.board .ppl .man{opacity:1}}
 #status{text-align:center;color:var(--mute);min-height:1.5em}
 .note{color:var(--mute);font-size:14px;text-align:center;margin-top:10px}
 .note a{color:var(--navy)}
@@ -303,23 +317,35 @@ $('back').addEventListener('click',()=>{
 
 // ---- the board: the character shows points, charts, tables and pictures while it talks ----
 const BC=['#14365e','#c0632a','#2f7259','#8a4fa8','#b3364a','#4d8fc9'];
+const PERSON='M10 0a5 5 0 1 1 0 10a5 5 0 1 1 0-10zM4 12h12a4 4 0 0 1 4 4v11h-4v15h-5V29h-2v13H4V27H0V16a4 4 0 0 1 4-4z';
+function hbarHtml(d){
+  const it=(d.items||[]).filter(x=>x&&typeof x.value==='number'); if(!it.length) return '<p class="note2">אין מספרים להציג.</p>';
+  const u=d.unit||'', top=Math.max(...it.map(x=>x.value))||1, max=u==='%'&&top>=20?100:top; let h='';
+  if(typeof d.people==='number'){ h+='<div class="ppl"><svg viewBox="0 0 260 46" role="img" aria-label="'+esc(d.people)+' אחוזים, מתוך עשר דמויות">';
+    for(let k=0;k<10;k++){ const f=Math.max(0,Math.min(1,d.people/10-k)), x=260-23-k*26; h+=`<g transform="translate(${x} 2)"><path d="${PERSON}" fill="#d5dde8"/><clipPath id="pp${k}"><rect x="${20-20*f}" y="0" width="${20*f}" height="42"/></clipPath><path class="man" style="animation-delay:${(0.3+k*0.13).toFixed(2)}s" d="${PERSON}" fill="#14365e" clip-path="url(#pp${k})"/></g>`; }
+    h+=`</svg><b>${esc(d.people)}%</b></div>`; }
+  return h+'<div class="hb">'+it.map((x,k)=>`<div class="hbr${x.main?' m':''}"><span class="hn">${esc(x.name)}</span><span class="ht"><i style="width:${Math.max(1,x.value/max*100).toFixed(1)}%;animation-delay:${(0.35+k*0.14).toFixed(2)}s"></i></span><b>${x.value.toLocaleString('en-US')}${u}</b></div>`).join('')+'</div>';
+}
 function chartSvg(d){
-  const W=520,H=300,L=46,R=14,T=14,B=46,labels=d.labels||[],series=(d.series||[]).filter(x=>x&&Array.isArray(x.values));
+  if(d.type==='hbar') return hbarHtml(d);
+  const W=520,H=300,L=(d.series||[]).some(q=>(q?.values||[]).some(v=>v>=10000))?80:56,R=14,T=14,B=46,labels=d.labels||[],series=(d.series||[]).filter(x=>x&&Array.isArray(x.values));
   const all=series.flatMap(x=>x.values).filter(v=>typeof v==='number');
   if(!labels.length||!all.length) return '<p class="note2">אין מספרים להציג.</p>';
   let lo=Math.min(...all,d.ref??Infinity),hi=Math.max(...all,d.ref??-Infinity);
   if(d.type==='bar') lo=Math.min(0,lo);
-  const pad=(hi-lo)*0.12||1; lo=d.type==='bar'&&lo>=0?0:lo-pad; hi=hi+pad;
+  const pad=(hi-lo)*0.12||1, lo0=lo; lo=d.type==='bar'&&lo>=0?0:lo-pad; hi=hi+pad; if(lo0>=0&&lo<0) lo=0;
+  if(d.unit==='%'&&Math.max(...all)<=100) hi=Math.min(hi,100+(hi-lo)*0.04);
+  const raw=(hi-lo)/4, mag=Math.pow(10,Math.floor(Math.log10(raw))), step=[1,2,2.5,5,10].map(m=>m*mag).find(m=>m>=raw), U=d.unit||'', num=v=>((Math.round(v*100)||0)/100).toLocaleString('en-US');
   const n=labels.length, x=i=>W-R-(i+0.5)*(W-L-R)/n, y=v=>T+(hi-v)*(H-T-B)/(hi-lo);
   let g='';
-  for(let k=0;k<=4;k++){ const v=lo+(hi-lo)*k/4, yy=y(v); g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#e3e8ef"/><text x="${L-6}" y="${yy+4}" font-size="12" fill="#4c5f78" text-anchor="end">${Math.round(v*10)/10}</text>`; }
+  for(let v=Math.ceil(lo/step-1e-9)*step;v<=hi+1e-9;v+=step){ const yy=y(v); g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#e3e8ef"/><text x="${L-6}" y="${yy+4}" font-size="12" fill="#4c5f78" direction="ltr" text-anchor="end">${num(v)}${U}</text>`; }
   if(typeof d.ref==='number'){ const yy=y(d.ref); g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#4c5f78" stroke-dasharray="5 4"/><text x="${W-R}" y="${yy-5}" font-size="12" fill="#4c5f78" text-anchor="end">${esc(d.ref_label||'ממוצע')}</text>`; }
   labels.forEach((l,i)=>{ g+=`<text x="${x(i)}" y="${H-B+20}" font-size="13" fill="#14365e" text-anchor="middle">${esc(l)}</text>`; });
   const bw=(W-L-R)/n*0.7/Math.max(1,series.length);
   let dots='';
   series.forEach((sr,si)=>{ const c=BC[si%BC.length];
     if(d.type==='bar'){ sr.values.forEach((v,i)=>{ if(typeof v!=='number')return; const cx=x(i)+((series.length-1)/2-si)*bw, y0=y(Math.max(lo,0)); const dl=(0.5+i*0.18+si*0.08).toFixed(2); g+=`<rect class="bar" style="animation-delay:${dl}s" x="${cx-bw/2}" y="${Math.min(y(v),y0)}" width="${bw*0.92}" height="${Math.abs(y0-y(v))}" fill="${c}" rx="2"/>`; if(series.length===1) g+=`<text class="lbl" style="animation-delay:${(+dl+0.6).toFixed(2)}s" x="${cx}" y="${y(v)-5}" font-size="12" fill="${c}" text-anchor="middle">${v}</text>`; }); }
-    else { let path='',pen=false; sr.values.forEach((v,i)=>{ if(typeof v!=='number'){pen=false;return;} path+=(pen?'L':'M')+x(i)+' '+y(v)+' '; pen=true; dots+=`<circle class="dot" style="animation-delay:${(0.6+si*0.45+i*1.4/Math.max(1,n-1)).toFixed(2)}s" cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${c}"/>`; }); g+=`<path class="ln" pathLength="1" style="animation-delay:${(0.5+si*0.45).toFixed(2)}s" d="${path}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`+dots; dots=''; }
+    else { let path='',pen=false; sr.values.forEach((v,i)=>{ if(typeof v!=='number'){pen=false;return;} path+=(pen?'L':'M')+x(i)+' '+y(v)+' '; pen=true; dots+=`<circle class="dot" style="animation-delay:${(0.6+si*0.45+i*1.4/Math.max(1,n-1)).toFixed(2)}s" cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${c}"/>`; }); const ok=sr.values.map((v,i)=>i).filter(i=>typeof sr.values[i]==='number'); new Set([ok[0],ok[ok.length-1]]).forEach(i=>{ if(i===undefined)return; const v=sr.values[i], o=series.filter((q,qi)=>qi!==si&&typeof q.values[i]==='number'), below=o.some(q=>q.values[i]>v||(q.values[i]===v&&series.indexOf(q)<si)); dots+=`<text class="lbl" style="animation-delay:1.9s" x="${x(i)}" y="${y(v)+(below?19:-10)}" font-size="14" font-weight="700" fill="${c}" text-anchor="middle">${num(v)}${U}</text>`; }); g+=`<path class="ln" pathLength="1" style="animation-delay:${(0.5+si*0.45).toFixed(2)}s" d="${path}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`+dots; dots=''; }
   });
   const leg=series.length>1||series[0]?.name?'<div class="legend">'+series.map((sr,si)=>`<span><i style="background:${BC[si%BC.length]}"></i>${esc(sr.name||'')}</span>`).join('')+'</div>':'';
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(d.title||'גרף')}">${g}</svg>${leg}`;
