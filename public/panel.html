@@ -217,10 +217,10 @@ function hbarHtml(d){
     for(let k=0;k<10;k++){ const f=Math.max(0,Math.min(1,d.people/10-k)), x=260-23-k*26; h+=`<g transform="translate(${x} 2)"><path d="${PERSON}" fill="#d5dde8"/><clipPath id="pp${k}"><rect x="${20-20*f}" y="0" width="${20*f}" height="42"/></clipPath><path class="man" style="animation-delay:${(0.3+k*0.13).toFixed(2)}s" d="${PERSON}" fill="#14365e" clip-path="url(#pp${k})"/></g>`; }
     h+=`</svg><b>${esc(d.people)}%</b></div>`; }
   const long=it.length>5;
-  return h+`<div class="hb${long?' long" tabindex="0" onscroll="listMore(this)':''}">`+it.map((x,k)=>`<div class="hbr${x.main?' m':''}"><span class="hn">${esc(x.name)}</span><span class="ht"><i style="width:${Math.max(1,x.value/max*100).toFixed(1)}%;animation-delay:${(0.35+Math.min(k,9)*0.14).toFixed(2)}s"></i></span><b>${x.value.toLocaleString('en-US')}${u}</b></div>`).join('')+'</div>'+(long?'<p class="hint2 off">גוללים למטה לרשימה המלאה ↓</p>':'');
+  return h+`<div class="hb${long?' long" tabindex="0" onscroll="listMore(this,1)':''}">`+it.map((x,k)=>`<div class="hbr${x.main?' m':''}"><span class="hn">${esc(x.name)}</span><span class="ht"><i style="width:${x.value?Math.max(1,x.value/max*100).toFixed(1):0}%;animation-delay:${(0.35+Math.min(k,9)*0.14).toFixed(2)}s"></i></span><b>${x.value.toLocaleString('en-US')}${u}</b></div>`).join('')+'</div>'+(long?'<p class="hint2 off">גוללים למטה לרשימה המלאה ↓</p>':'');
 }
-function listMore(l){   // is there more of the list below? fade its edge and say so
-  const e=l.scrollTop+l.clientHeight>l.scrollHeight-8; l.classList.toggle('more',!e); l.nextElementSibling.classList.toggle('off',e);
+function listMore(l,ev){   // is there more of the list below? fade its edge and say so
+  const e=l.scrollTop+l.clientHeight>l.scrollHeight-8; l.classList.toggle('more',!e); if(ev) dataUntil=Math.max(dataUntil,Date.now()+15000); l.nextElementSibling.classList.toggle('off',e);
 }
 window.listMore=listMore;
 function chartSvg(d){
@@ -247,7 +247,7 @@ function chartSvg(d){
   const leg=series.length>1||series[0]?.name?'<div class="legend">'+series.map((sr,si)=>`<span><i style="background:${BC[si%BC.length]}"></i>${esc(sr.name||'')}</span>`).join('')+'</div>':'';
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(d.title||'גרף')}">${g}</svg>${leg}`;
 }
-let boardT=null;
+let boardT=null,dataUntil=0;   // a data chart stays up long enough to be read, and while someone scrolls it
 function boardHtml(d){
   let h='';
   if(d.kind==='points'){ const tag=d.numbered?'ol':'ul'; h=`<${tag}>`+(d.items||[]).map((i,k)=>`<li style="animation-delay:${(0.45+k*0.4).toFixed(2)}s">${esc(i)}</li>`).join('')+`</${tag}>`; }
@@ -264,6 +264,7 @@ function closeBoard(){
 }
 function showBoard(d){
   if(!d||d.kind==='clear'){ closeBoard(); return; }
+  if(d.kind==='chart'&&d.note) dataUntil=Date.now()+25000; else if(Date.now()<dataUntil&&$('board').classList.contains('on')) return;
   const h=boardHtml(d); if(!h) return;
   const b=$('board'), body=$('bBody'), fill=()=>{ $('bTitle').textContent=d.title||''; body.innerHTML=h; body.scrollTop=0; body.classList.remove('swap'); setTimeout(()=>{ const l=body.querySelector('.hb.long'); if(l) listMore(l); },1250); };
   clearTimeout(boardT); b.classList.remove('closing');
@@ -293,7 +294,7 @@ async function commonsPicture(q){
 function boardRpc(r){
   r.localParticipant.registerRpcMethod('board_picture',async(data)=>{
     try{ const q=JSON.parse(data.payload||'{}'); const pic=await commonsPicture(String(q.query||'').slice(0,120));
-      if(!pic) return JSON.stringify({found:false});
+      if(!pic||(Date.now()<dataUntil&&$('board').classList.contains('on'))) return JSON.stringify({found:false});
       showBoard({kind:'image',title:q.title||'',url:pic.url,credit:pic.credit,link:pic.link});
       return JSON.stringify({found:true,file:pic.file,about:pic.about});
     }catch(e){ return JSON.stringify({found:false,error:String(e).slice(0,100)}); }

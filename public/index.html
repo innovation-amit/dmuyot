@@ -343,7 +343,7 @@ function hbarHtml(d){
     for(let k=0;k<10;k++){ const f=Math.max(0,Math.min(1,d.people/10-k)), x=260-23-k*26; h+=`<g transform="translate(${x} 2)"><path d="${PERSON}" fill="#d5dde8"/><clipPath id="pp${k}"><rect x="${20-20*f}" y="0" width="${20*f}" height="42"/></clipPath><path class="man" style="animation-delay:${(0.3+k*0.13).toFixed(2)}s" d="${PERSON}" fill="#14365e" clip-path="url(#pp${k})"/></g>`; }
     h+=`</svg><b>${esc(d.people)}%</b></div>`; }
   const long=it.length>5;
-  return h+`<div class="hb${long?' long" tabindex="0" onscroll="listMore(this)':''}">`+it.map((x,k)=>`<div class="hbr${x.main?' m':''}"><span class="hn">${esc(x.name)}</span><span class="ht"><i style="width:${Math.max(1,x.value/max*100).toFixed(1)}%;animation-delay:${(0.35+Math.min(k,9)*0.14).toFixed(2)}s"></i></span><b>${x.value.toLocaleString('en-US')}${u}</b></div>`).join('')+'</div>'+(long?'<p class="hint2 off">גוללים למטה לרשימה המלאה ↓</p>':'');
+  return h+`<div class="hb${long?' long" tabindex="0" onscroll="listMore(this)':''}">`+it.map((x,k)=>`<div class="hbr${x.main?' m':''}"><span class="hn">${esc(x.name)}</span><span class="ht"><i style="width:${x.value?Math.max(1,x.value/max*100).toFixed(1):0}%;animation-delay:${(0.35+Math.min(k,9)*0.14).toFixed(2)}s"></i></span><b>${x.value.toLocaleString('en-US')}${u}</b></div>`).join('')+'</div>'+(long?'<p class="hint2 off">גוללים למטה לרשימה המלאה ↓</p>':'');
 }
 function listMore(l){   // is there more of the list below? fade its edge and say so
   const e=l.scrollTop+l.clientHeight>l.scrollHeight-8; l.classList.toggle('more',!e); l.nextElementSibling.classList.toggle('off',e);
@@ -477,7 +477,7 @@ function showCaption(t){
   cap.textContent=t;cap.style.visibility='visible';
   clearTimeout(capTimer); if(agentState!=='speaking') capTimer=setTimeout(()=>cap.style.visibility='hidden',4000);
 }
-let agentState='';
+let agentState='',capSeq=0;
 function capFollow(k){ agentState=k; clearTimeout(capTimer); if(k!=='speaking') capTimer=setTimeout(()=>cap.style.visibility='hidden',2500); }
 
 const MIC_HELP=(e)=>{ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent); const crios=/CriOS/.test(navigator.userAgent);
@@ -521,9 +521,9 @@ async function start(){
         heardT=setTimeout(()=>{$('heard').hidden=true;},15000);
         return;
       }
-      let txt='';
+      let txt='',mine=0;   // an older sentence that is still arriving never writes over a newer one
       toFace();
-      for await(const chunk of reader){ if(chunk){ txt+=chunk; lastAct=Date.now(); showCaption(txt); } }
+      for await(const chunk of reader){ if(chunk){ mine=mine||++capSeq; txt+=chunk; lastAct=Date.now(); if(mine===capSeq) showCaption(txt); } }
     });
     await room.connect(d.server_url,d.participant_token);
     try{ await room.startAudio(); }catch(e){}
