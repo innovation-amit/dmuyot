@@ -225,11 +225,13 @@ export function answer({ topic, who, year, vs, list }) {
     l.sort((a, b) => (list === "low" ? a.m.value - b.m.value : b.m.value - a.m.value) || (b.m.of || 0) - (a.m.of || 0));
     const top = l.slice(0, 8), tied = l.length ? l.filter((z) => z.m.value === l[0].m.value).length : 0;
     if (!top.length) return { found: false, text: `אין נתוני ${t.label} לבתי ספר ב${sc.label} בשנת ${yy}.` };
+    const full = tied > top.length ? listBoard(l.slice(0, tied), sc, `לכולם ${unit(t, top[0].m.value)}. `, src) : listBoard(l, sc, "", src);   // what the board shows
     return { found: true, year: yy, items: top.map((z) => ({ id: z.x.id, name: z.x.name, city: z.x.city, value: z.m.value })),
       text: `${head}\n${sc.label}, ${yy} (${YL(yy)}), ${list === "low" ? "מהנמוך לגבוה" : "מהגבוה לנמוך"}, ${top.length} מתוך ${l.length}:\n` + top.map((z, i) => `${i + 1}. ${place(z.x)}: ${unit(t, z.m.value)}`).join("\n") +
-        (tied > top.length ? `\nשים לב: ל-${tied} בתי ספר יש אותו ערך בדיוק (${unit(t, top[0].m.value)}), ואלה רק ${top.length} מהם. אמור זאת, ואל תציג אותם כמובילים היחידים. הרשימה המלאה על הלוח, ואפשר לגלול בה.` : "") +
+        (tied > top.length ? `\nשים לב: ל-${tied} בתי ספר יש אותו ערך בדיוק (${unit(t, top[0].m.value)}). אמור זאת, ואל תציג את ${top.length} השמות שכאן כמובילים היחידים.` : "") +
+        (full.items.length > top.length ? `\nעל הלוח מוצגים ${full.items.length} בתי ספר, ואפשר לגלול בו. ${top.length} השמות שכאן הם רק תחילת הרשימה, בשבילך: אל תגיד שמוצגים ${top.length}.` : "") +
         (all > l.length ? `\nלא נכללו בתי ספר עם פחות מ-${min} ${t.pop} (${all - l.length}), כי במספר קטן כל תלמיד משנה את האחוז.` : "") + `\n${src}, ${yy}.`,
-      board: { type: "hbar", unit: t.unit ? "" : "%", title: `${t.label}, ${sc.label}, ${yy}`, ...(tied > top.length ? listBoard(l.slice(0, tied), sc, `לכולם ${unit(t, top[0].m.value)}. `, src) : listBoard(l, sc, "", src)) } };
+      board: { type: "hbar", unit: t.unit ? "" : "%", title: `${t.label}, ${sc.label}, ${yy}`, ...full } };
   }
   const use = y ? [y] : ys;
   const data = scopes.map((sc) => ({ name: name(sc), sc, years: use.map((yy) => [yy, measure(t, yy, sc)]) }));
